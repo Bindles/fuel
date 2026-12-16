@@ -109,18 +109,18 @@ export function renderPlan(host: HTMLElement, date: string, go: (date: string) =
               const resolved = plannedFood(item);
               return `<div class="plan-item">
                 <div class="plan-item__main">
-                  <span class="plan-item__name">${escapeHtml(resolved?.food.name ?? 'Missing recipe')}</span>
+                  <span class="plan-item__name">${escapeHtml(resolved?.food.name ?? (item.recipeId ? 'Missing recipe' : 'Missing food'))}</span>
                   <span class="plan-item__meta">${item.servings} ${item.servings === 1 ? 'serving' : 'servings'}${resolved ? ` · ${formatPortion(resolved.grams, state.settings.profile.units)} · ${fmtKcal(resolved.macros.kcal)} kcal` : ''}</span>
                 </div>
                 ${resolved ? `<button class="iconbtn iconbtn--sm" type="button" data-log-plan="${escapeHtml(item.id)}" aria-label="Log ${escapeHtml(resolved.food.name)}" title="Log now">${icon('check', 15)}</button>` : ''}
-                <button class="iconbtn iconbtn--danger iconbtn--sm" type="button" data-remove-plan="${escapeHtml(item.id)}" aria-label="Remove ${escapeHtml(resolved?.food.name ?? 'meal')} from plan">${icon('close', 15)}</button>
+                <button class="iconbtn iconbtn--danger iconbtn--sm" type="button" data-remove-plan="${escapeHtml(item.id)}" aria-label="Remove ${escapeHtml(resolved?.food.name ?? 'item')} from plan">${icon('close', 15)}</button>
               </div>`;
             })
             .join('') || `<button class="plan-meal__empty" type="button" data-plan-meal="${meal}">Plan ${MEAL_LABEL[meal].toLowerCase()}</button>`}
         </div>`;
       }).join('')}
 
-      ${!state.recipes.length ? `<p class="fine fine--dim plan-day__hint">Recipes are the planning unit. Create one, then plan it here.</p>
+      ${!state.recipes.length ? `<p class="fine fine--dim plan-day__hint">Plan a recipe or a single food from any meal. Recipes feed the shopping list ingredient by ingredient; a planned food adds its own grams.</p>
         <button class="btn btn--ghost btn--sm" type="button" data-plan-new-recipe>${icon('plus', 15)} Create a recipe</button>` : ''}
     </section>
 
@@ -139,8 +139,8 @@ export function renderPlan(host: HTMLElement, date: string, go: (date: string) =
             )
             .join('')}</ul>
            <button class="btn btn--ghost btn--block" type="button" data-copy-shopping>${icon('copy', 16)} Copy shopping list</button>`
-        : `<div class="empty empty--tight"><p class="empty__body">Plan a recipe and its ingredients appear here, already scaled for the number of servings.</p></div>`}
-      <p class="fine fine--dim">Shopping quantities aggregate every planned recipe in this week. Check items off while you shop.</p>
+        : `<div class="empty empty--tight"><p class="empty__body">Plan a recipe or a food and it appears here: recipes by ingredient, scaled for servings, and single foods by their serving grams.</p></div>`}
+      <p class="fine fine--dim">Shopping quantities aggregate every planned recipe ingredient and planned food in this week. Check items off while you shop.</p>
     </section>
 
     <p class="fine fine--dim page-note">${plannedCount} ${plannedCount === 1 ? 'meal' : 'meals'} planned this week. Planning is local and never changes today’s diary until you log it.</p>`;
