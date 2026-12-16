@@ -51,6 +51,39 @@ export function exportJson(): void {
   downloadText(backupJson(), 'application/json', `fuel-${todayKey()}.json`);
 }
 
+export type BackupShareResult = 'shared' | 'downloaded' | 'cancelled';
+
+/**
+ * Save a backup through the phone share sheet where that exists (notably
+ * iPhone Safari), otherwise download it. Both paths record the export time.
+ */
+export async function shareBackup(): Promise<BackupShareResult> {
+  const text = backupJson();
+  const name = `fuel-${todayKey()}.json`;
+  const nav = typeof navigator !== 'undefined' ? navigator : null;
+  if (
+    nav &&
+    typeof nav.share === 'function' &&
+    typeof nav.canShare === 'function' &&
+    typeof File !== 'undefined'
+  ) {
+    try {
+      const file = new File([text], name, { type: 'application/json' });
+      if (nav.canShare({ files: [file] })) {
+        await nav.share({ files: [file], title: 'Fuel backup' });
+        markExported();
+        return 'shared';
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return 'cancelled';
+      // A failed share falls through to the download path.
+    }
+  }
+  markExported();
+  downloadText(text, 'application/json', name);
+  return 'downloaded';
+}
+
 /** One flat CSV journal. Not counted as a full backup: it cannot be re-imported. */
 export function exportCsv(): void {
   downloadText(journalCsv(getState()), 'text/csv;charset=utf-8', `fuel-${todayKey()}.csv`);

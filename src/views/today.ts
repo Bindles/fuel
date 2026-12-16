@@ -1,7 +1,8 @@
 import { addDays, dayLabel, longDate, monthDay, todayKey } from '../lib/date';
 import { mealKcalTargets } from '../lib/nutrition';
 import { BACKUP_REMINDER_DAYS, backupAge } from '../lib/backup';
-import { exportJson } from '../lib/export';
+import type { BackupWarning } from '../lib/backup-health';
+import { shareBackup } from '../lib/export';
 import {
   escapeHtml,
   kcal as fmtKcal,
@@ -83,6 +84,26 @@ function clockDuration(ms: number): string {
   return `${hours}h ${String(minutes).padStart(2, '0')}m`;
 }
 
+function backupWarningMarkup(warning: BackupWarning): string {
+  const next =
+    warning.kind === 'paused'
+      ? 'reconnect the folder in Settings.'
+      : warning.kind === 'stale'
+        ? 'check the folder in Settings.'
+        : warning.kind === 'locked'
+          ? 'unlock the folder in Settings.'
+          : 'open Settings → Data to fix the folder.';
+  return `
+    <div class="notice notice--warn" data-auto-backup-warning data-kind="${warning.kind}" role="note">
+      <p class="notice__title">${escapeHtml(warning.title)}</p>
+      <p class="notice__body">${escapeHtml(warning.message)} Your diary is still on this device. Use Export JSON for a copy, or ${next}</p>
+      <div class="row row--wrap">
+        <button class="btn btn--ghost btn--sm" type="button" data-auto-backup-export>Export JSON</button>
+        <a class="btn btn--ghost btn--sm" href="#settings">Settings</a>
+      </div>
+    </div>`;
+}
+
 function ringMarkup(progress: number, over: boolean, remaining: number): string {
   const offset = RING_C * (1 - Math.min(1, progress));
   return `
@@ -98,7 +119,12 @@ function ringMarkup(progress: number, over: boolean, remaining: number): string 
     </div>`;
 }
 
-export function renderToday(host: HTMLElement, date: string, go: (date: string) => void): void {
+export function renderToday(
+  host: HTMLElement,
+  date: string,
+  go: (date: string) => void,
+  warning: BackupWarning | null = null
+): void {
   const state = getState();
   const target = targets();
   const totals = totalsFor(date);
@@ -233,7 +259,7 @@ export function renderToday(host: HTMLElement, date: string, go: (date: string) 
     /* private mode: still show the hint, it is only a reminder */
   }
   const showBackupNudge = Boolean(
-    backup && backup.days >= BACKUP_REMINDER_DAYS && !nudgeDismissed
+    backup && backup.days >= BACKUP_REMINDER_DAYS && !nudgeDismissed && !warning
   );
   const nudgeTitle = backup
     ? backup.since === 'export'
@@ -298,6 +324,8 @@ export function renderToday(host: HTMLElement, date: string, go: (date: string) 
         <button class="iconbtn" type="button" data-next aria-label="Next day" ${date >= today ? 'disabled' : ''}>${icon('right')}</button>
       </div>
     </header>
+
+    ${warning ? backupWarningMarkup(warning) : ''}
 
     ${
       showBackupNudge
@@ -746,9 +774,20 @@ export function renderToday(host: HTMLElement, date: string, go: (date: string) 
     });
   });
 
+  const saveBackup = async (): Promise<void> => {
+    try {
+      const result = await shareBackup();
+      if (result === 'shared') toast('Backup shared');
+      else if (result === 'downloaded') toast('Backup saved');
+    } catch {
+      toast('Could not save the backup');
+    }
+  };
   query('[data-backup]')?.addEventListener('click', () => {
-    exportJson();
-    toast('Backup saved');
+    void saveBackup();
+  });
+  query('[data-auto-backup-export]')?.addEventListener('click', () => {
+    void saveBackup();
   });
   query('[data-nudge-close]')?.addEventListener('click', () => {
     try {

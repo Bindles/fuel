@@ -5,6 +5,7 @@ import { flush, load, readMirror, requestPersistence } from './lib/db';
 import { todayKey } from './lib/date';
 import { getState, hydrate, hydrateMirror, subscribe, type Meal } from './lib/store';
 import { applyTheme } from './lib/theme';
+import { autoBackupWarning, type BackupWarning } from './lib/backup-health';
 import { releaseCharts } from './ui/charts';
 import { openFoodSheet, openOnboarding } from './ui/actions';
 import { icon, toast } from './ui/dom';
@@ -19,6 +20,8 @@ let tab: Tab = 'today';
 let viewDate = todayKey();
 let planDate = todayKey();
 let range: 7 | 30 = 7;
+let autoBackupNotice: BackupWarning | null = null;
+let autoBackupTimer = 0;
 
 function readTab(): Tab {
   const raw = location.hash.replace(/^#\/?/, '');
@@ -91,10 +94,15 @@ async function renderApp(): Promise<void> {
   paintNav();
   try {
     if (tab === 'today') {
-      renderToday(view, viewDate, (next) => {
-        viewDate = next;
-        void renderApp();
-      });
+      renderToday(
+        view,
+        viewDate,
+        (next) => {
+          viewDate = next;
+          void renderApp();
+        },
+        autoBackupNotice
+      );
     } else if (tab === 'plan') {
       const { renderPlan } = await import('./views/plan');
       if (token !== renderToken) return;
@@ -205,13 +213,33 @@ function startUi(): void {
   // startup bundle stays small; the module restores a stored folder itself.
   window.setTimeout(() => {
     void import('./lib/auto-backup')
-      .then(({ initAutoBackup, subscribeAutoBackup }) => {
+      .then(({ initAutoBackup, subscribeAutoBackup, autoBackupStatus }) => {
         // A successful background write is silent so it does not rebuild the
-        // current screen. The one visible exception is Today's backup nudge.
-        subscribeAutoBackup(() => {
-          if (document.querySelector('[data-nudge]')) void renderApp();
-        });
-        return initAutoBackup();
+        // current screen. The visible exceptions are Today's backup nudge and
+        // a failed, paused or stale automatic backup, which must not stay
+        // hidden in Settings.
+        const refresh = (): void => {
+          const next = autoBackupWarning(autoBackupStatus());
+          const changed = JSON.stringify(next) !== JSON.stringify(autoBackupNotice);
+          autoBackupNotice = next;
+          if (tab === 'today' && changed) {
+            void renderApp();
+          } else if (document.querySelector('[data-nudge]')) {
+            void renderApp();
+          }
+        };
+        subscribeAutoBackup(refresh);
+        // A stale backup ages while the tab stays open. One timer, not one per
+        // status change.
+        if (!autoBackupTimer) {
+          autoBackupTimer = window.setInterval(() => {
+            const next = autoBackupWarning(autoBackupStatus());
+            if (JSON.stringify(next) === JSON.stringify(autoBackupNotice)) return;
+            autoBackupNotice = next;
+            if (tab === 'today') void renderApp();
+          }, 3_600_000);
+        }
+        return initAutoBackup().then(refresh);
       })
       .catch(() => undefined);
   }, 500);
