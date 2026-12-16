@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { isDateKey } from '../src/lib/date';
 import {
   dayChipLabel,
-  isLogDate,
   MAX_LOG_DAYS,
   nextDateKeys,
   toggleDate,
@@ -122,9 +122,9 @@ describe('multi-day selection', () => {
   });
 
   test('checks real calendar keys', () => {
-    expect(isLogDate('2024-02-29')).toBe(true);
-    expect(isLogDate('2026-02-29')).toBe(false);
-    expect(isLogDate('2026-04-31')).toBe(false);
-    expect(isLogDate('2026-4-1')).toBe(false);
+    expect(isDateKey('2024-02-29')).toBe(true);
+    expect(isDateKey('2026-02-29')).toBe(false);
+    expect(isDateKey('2026-04-31')).toBe(false);
+    expect(isDateKey('2026-4-1')).toBe(false);
   });
 });

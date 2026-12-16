@@ -28,7 +28,9 @@ list without adding a hosted catalog.
   per-serving to per-100 g conversion, kJ-to-kcal, validation, duplicate skips, barcode
   links, explicit-zero preservation and single-commit batch writes. In Chromium, the
   Settings sheet showed the accepted columns and a preview for a test CSV (1 product ready,
-  40 g serving, 200 kcal); the import button was not clicked in the browser.
+  1 row skipped, 200 kcal from 836.8 kJ); clicking **Import** wrote the product and link,
+  with the toast `1 product imported · 1 barcode linked · 1 skipped`. The seeded local state
+  was restored after the check.
 
 ### 2. Wider micronutrient coverage — Status: Done
 
@@ -76,8 +78,11 @@ until the user taps **Use suggested target**.
   the profile alone; tests pass.
 - **Verified:** 13 tests in `tests/adaptive-target.test.ts` cover thresholds, floors, goal
   directions and applying the suggestion as manual targets without changing the profile. In
-  Chromium, seeded data showed **Suggested target: 2,470 kcal** and the apply button; the
-  button was not clicked in the browser. The apply handler is covered by a DOM test.
+  Chromium, seeded data (10 days at 2,400 kcal and two 80 kg weigh-ins) showed a suggested
+  target of **2,400 kcal** (214 kcal lower than the observed 2,614 kcal). Clicking **Use
+  suggested target** wrote manual targets (2,400 kcal; 133 g protein, 334 g carbs, 59 g fat,
+  34 g fibre) and left the profile unchanged. The seeded local state was restored after the
+  check.
 
 ### 5. Plan any food — Status: Done
 
@@ -90,7 +95,7 @@ list adds a planned food's grams with its name.
 - **Accepted when:** old recipe plans still load, log and shop; a food plan resolves, logs
   alone or with the day, is removed and appears in the shopping list; missing foods do not
   crash a plan; the picker searches recipes and foods separately; tests pass.
-- **Verified:** 16 tests in `tests/plan-any-food.test.ts` cover old-plan migration, logging,
+- **Verified:** 18 tests in `tests/plan-any-food.test.ts` cover old-plan migration, logging,
   removal, missing foods, shopping-list grams and typo-tolerant Foods-tab search. In
   Chromium, the Foods tab added Banana to breakfast, the shopping list showed Banana 118 g,
   and removing it restored the empty plan.
@@ -110,18 +115,20 @@ Nothing is uploaded and no wearable connection is added.
   merged into empty fields; zero ketones remain a real value; a preview appears before
   writing; tests pass.
 - **Entry point:** **Settings → Data → Import health CSV**.
-- **Verified:** 14 tests in `tests/health-import.test.ts` cover aliases, kg/lb, ranges, zero
+- **Verified:** 15 tests in `tests/health-import.test.ts` cover aliases, kg/lb, ranges, zero
   ketones, existing-data rules, the preview plan and the single-commit batch write. In
-  Chromium, a test CSV previewed 2 dates, 2 weigh-ins and 6 vital values with 0 skipped; the
-  import was not written in the browser.
+  Chromium, a test CSV previewed 3 dates, 2 weigh-ins and 15 vital values with 6 existing
+  values kept and 0 rows skipped; clicking **Import** wrote the data, with the toast
+  `Imported 2 weigh-ins and 15 vital values · 6 existing or repeated values kept`. The seeded
+  local state was restored after the check.
 
 ### 7. Integration and release gate — Status: Done
 
 - [x] Wire the Settings entry points and update the Data card copy. No shared CSS was needed.
 - [x] Update the README, user guide, development guide, build story, parity page, changelog
   and this roadmap.
-- [x] Refresh the measured counts and build sizes: 569 tests / 8,239 assertions / 50 files;
-  startup JS 203.85 kB (63.46 kB gzip); CSS 76.30 kB (14.17 kB gzip); whole `dist` 1,148.2 KB
+- [x] Refresh the measured counts and build sizes: 580 tests / 8,296 assertions / 50 files;
+  startup JS 203.91 kB (63.51 kB gzip); CSS 76.30 kB (14.17 kB gzip); whole `dist` 1,148.2 KB
   (installed core 693.9 KB + optional scanner 454.4 KB).
 - [x] Run `bun test`, `npx tsc --noEmit`, `npm run build`, `bun run bench` and a Chromium
   smoke check.
@@ -129,7 +136,8 @@ Nothing is uploaded and no wearable connection is added.
   explicit-zero optional values being dropped, per-row import commits, duplicated CSV parsers
   (with kJ stored as kcal), Plan's Foods tab bypassing the shared search index, and missing
   real-browser write clicks. The code findings are fixed and covered by tests; the import,
-  apply and custom-food form writes are covered by Bun DOM tests, not a real-browser click.
+  apply and custom-food form writes were then checked in Chromium and the seeded local state
+  was restored after the check.
 
 ## Not on this list
 

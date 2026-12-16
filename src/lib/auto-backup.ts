@@ -211,11 +211,12 @@ let lastError: string | null = null;
 let saving = false;
 let encrypted = readFlag(ENCRYPT_KEY);
 let passphrase: string | null = null;
+let encryptionVersion = 0;
 let initPromise: Promise<void> | null = null;
 let unsubscribe: (() => void) | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
-let running = false;
-let again = false;
+let backupQueue: Promise<void> = Promise.resolve();
+let pendingBackups = 0;
 let marking = false;
 let flushBound = false;
 const statusListeners = new Set<() => void>();
@@ -405,13 +406,12 @@ export async function setBackupPassphrase(next: string): Promise<boolean> {
   }
   const previousPassphrase = passphrase;
   const wasEncrypted = encrypted;
-  passphrase = next;
-  encrypted = true;
-  writeFlag(ENCRYPT_KEY, true);
+  applyEncryption(next, true);
+  const version = encryptionVersion;
   lastError = null;
   emitStatus();
   const ok = await backupNow();
-  if (!ok) restoreEncryption(previousPassphrase, wasEncrypted);
+  if (!ok) restoreEncryption(previousPassphrase, wasEncrypted, version);
   return ok;
 }
 
@@ -419,23 +419,34 @@ export async function setBackupPassphrase(next: string): Promise<boolean> {
 export async function disableBackupEncryption(): Promise<boolean> {
   const previousPassphrase = passphrase;
   const wasEncrypted = encrypted;
-  passphrase = null;
-  encrypted = false;
-  writeFlag(ENCRYPT_KEY, false);
+  applyEncryption(null, false);
+  const version = encryptionVersion;
   lastError = null;
   emitStatus();
   // A reload while locked never reached watch(); attach it before the plain
   // write so later changes schedule normally.
   watch();
   const ok = folder ? await backupNow() : true;
-  if (!ok) restoreEncryption(previousPassphrase, wasEncrypted);
+  if (!ok) restoreEncryption(previousPassphrase, wasEncrypted, version);
   return ok;
 }
 
-function restoreEncryption(previous: string | null, wasEncrypted: boolean): void {
-  passphrase = previous;
-  encrypted = wasEncrypted;
-  writeFlag(ENCRYPT_KEY, wasEncrypted);
+function applyEncryption(nextPassphrase: string | null, nextEncrypted: boolean): void {
+  passphrase = nextPassphrase;
+  encrypted = nextEncrypted;
+  writeFlag(ENCRYPT_KEY, nextEncrypted);
+  encryptionVersion += 1;
+}
+
+function restoreEncryption(
+  previous: string | null,
+  wasEncrypted: boolean,
+  version: number
+): void {
+  // A later stop or encryption change owns the current state. A failed write
+  // from an older call must not restore what that call replaced.
+  if (encryptionVersion !== version) return;
+  applyEncryption(previous, wasEncrypted);
   emitStatus();
 }
 
@@ -443,7 +454,7 @@ function restoreEncryption(previous: string | null, wasEncrypted: boolean): void
 export function lockAutoBackup(): void {
   if (!encrypted) return;
   clearScheduled();
-  passphrase = null;
+  applyEncryption(null, true);
   lastError = LOCKED_MESSAGE;
   emitStatus();
 }
@@ -459,16 +470,14 @@ export async function unlockAutoBackup(next: string): Promise<boolean> {
     emitStatus();
     return false;
   }
-  passphrase = next;
-  encrypted = true;
-  writeFlag(ENCRYPT_KEY, true);
+  applyEncryption(next, true);
 
   let rejected = false;
   if (folder) {
     const allowed = await checkPermission(folder, true);
     permission = allowed;
     if (allowed !== 'granted') {
-      passphrase = null;
+      applyEncryption(null, true);
       lastError = 'Folder access was not granted. Use Export JSON as the fallback.';
       emitStatus();
       return false;
@@ -478,16 +487,20 @@ export async function unlockAutoBackup(next: string): Promise<boolean> {
     await keepKnownRevision();
     try {
       const files = await listBackupFiles(folder);
-      const newest = files[0];
-      if (newest) {
-        const raw = await readBackupText(folder, newest.name);
-        if (isEncryptedBackup(raw)) {
-          try {
-            await decryptBackup(raw, next);
-          } catch {
-            rejected = true;
-          }
+      for (const file of files) {
+        let raw: string;
+        try {
+          raw = await readBackupText(folder, file.name);
+        } catch {
+          continue;
         }
+        if (!isEncryptedBackup(raw)) continue;
+        try {
+          await decryptBackup(raw, next);
+        } catch {
+          rejected = true;
+        }
+        break;
       }
     } catch {
       /* an unreadable folder is reported by the write below */
@@ -495,7 +508,7 @@ export async function unlockAutoBackup(next: string): Promise<boolean> {
   }
 
   if (rejected) {
-    passphrase = null;
+    applyEncryption(null, true);
     lastError = 'That passphrase did not unlock the newest backup.';
     emitStatus();
     return false;
@@ -525,9 +538,7 @@ export async function stopAutoBackup(): Promise<void> {
   remembered = false;
   permission = 'prompt';
   lastError = null;
-  passphrase = null;
-  encrypted = false;
-  writeFlag(ENCRYPT_KEY, false);
+  applyEncryption(null, false);
   clearFolderSummary();
   // Repaint before the IndexedDB delete so a slow or failed delete cannot
   // leave the card looking enabled. The tombstone already blocks a reload.
@@ -665,11 +676,28 @@ export async function cleanupStoredBackups(): Promise<BackupCleanupResult> {
   return { removed, bytes };
 }
 
-async function runBackup(): Promise<boolean> {
-  if (running) {
-    again = true;
-    return false;
-  }
+/**
+ * Run each backup after the one before it. A caller that changes encryption
+ * must wait for its own write, not get a false "busy" result that rolls the
+ * change back while a retry is queued.
+ */
+function runBackup(): Promise<boolean> {
+  pendingBackups += 1;
+  const next = backupQueue.then(() => performBackup());
+  backupQueue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next.finally(() => {
+    pendingBackups -= 1;
+    if (pendingBackups === 0 && saving) {
+      saving = false;
+      emitStatus();
+    }
+  });
+}
+
+async function performBackup(): Promise<boolean> {
   if (!folder) return false;
   if (encrypted && !passphrase) {
     lastError = LOCKED_MESSAGE;
@@ -677,7 +705,6 @@ async function runBackup(): Promise<boolean> {
     return false;
   }
   clearScheduled();
-  running = true;
   saving = true;
   emitStatus();
   const dir = folder;
@@ -725,7 +752,6 @@ async function runBackup(): Promise<boolean> {
     // A background write must not rebuild the whole screen. Record the
     // timestamp silently; the status listener repaints the visible card.
     // The `marking` guard stops this commit from scheduling another write.
-    saving = false;
     marking = true;
     markExported({ silent: true });
     lastAt = Math.max(lastAt, getState().savedAt ?? 0, Date.now());
@@ -739,13 +765,8 @@ async function runBackup(): Promise<boolean> {
     }
     return false;
   } finally {
-    saving = false;
-    running = false;
     marking = false;
-    if (again) {
-      again = false;
-      schedule(400);
-    }
+    if (pendingBackups <= 1) saving = false;
     emitStatus();
   }
 }

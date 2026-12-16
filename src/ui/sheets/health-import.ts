@@ -100,7 +100,7 @@ export function openHealthImportSheet(options: { onImported?: () => void } = {})
     plan = next;
     const ready = next.apply.length;
     const rejected = next.rejected.length;
-    const keptCount = next.skippedWeights + next.skippedVitals;
+    const keptCount = next.skippedWeights + next.skippedVitals - next.duplicateValues;
 
     const preview = next.apply
       .slice(0, 5)

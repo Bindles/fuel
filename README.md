@@ -43,19 +43,19 @@ list is below; the [changelog](CHANGELOG.md) has the release notes.
 
 ### Unreleased on `main`
 
-A backup and data-safety pass is in the working tree but not deployed. Automatic backups are
+A backup and data-safety pass is on local `main` but not pushed or deployed. Automatic backups are
 now read back and shown as **Verified** with time, size and entry count; Today warns when a
 backup fails, is paused, is locked or is 3+ days stale; Erase and Replace write a verified
 safety copy first when a folder is connected; Settings can restore from the folder and clean
 old files; **Save backup** uses the phone share sheet; a file another tab writes after this
 tab last checked is not overwritten, even when the tab reloads and waits at the browser
 permission prompt; and automatic backups can be encrypted with a passphrase kept in memory for
-the visit. A barcode capture pass is also in the tree: an unknown scan opens the custom-food
+the visit. A barcode capture pass is also on local `main`: an unknown scan opens the custom-food
 form with the barcode attached, and saving links the code locally. An optional Open Food
 Facts lookup can fill the label values for review; it sends only the barcode. The full notes
 are in the [changelog](CHANGELOG.md).
 
-A three-month roadmap wave is also in the tree: local product and menu import from CSV or
+A three-month roadmap wave is also on local `main`: local product and menu import from CSV or
 JSON, 54 more starter foods with extra micronutrients (295 of 448), a transparent
 micronutrient-density score, an adaptive target suggestion from observed maintenance,
 single-food meal planning, and a local health CSV import for weight and vitals. An audit pass
@@ -436,10 +436,10 @@ the measurements that disappointed me, and the parts that remain unverified.
 | Lazy 1D barcode decoder | 454 KB / 117 KB gzip, fetched only without BarcodeDetector, on the first scanner use |
 | Static build + service worker | instant launch and offline use after the first visit |
 
-The backup pass adds a 17.90 KB (6.39 KB gzip) lazy module. The current main entry is
-203.85 KB (63.46 KB gzip); the Settings chunk is 84.49 KB (24.22 KB gzip), the Progress
-chunk is 69.46 KB (20.85 KB gzip), the Plan chunk is 12.29 KB (4.12 KB gzip), the scan chunk
-is 6.88 KB (2.93 KB gzip), the foods chunk is 19.99 KB (6.65 KB gzip), and the
+The backup pass adds an 18.05 KB (6.47 KB gzip) lazy module. The current main entry is
+203.91 KB (63.51 KB gzip); the Settings chunk is 84.54 KB (24.23 KB gzip), the Progress
+chunk is 69.31 KB (20.80 KB gzip), the Plan chunk is 12.30 KB (4.12 KB gzip), the scan chunk
+is 6.88 KB (2.93 KB gzip), the foods chunk is 20.07 KB (6.68 KB gzip), and the
 micronutrient-target sheet is 8.27 KB (3.41 KB gzip). The split baseline below is kept for
 comparison; the launch and memory timings remain from the 2.3.0 split.
 
@@ -554,7 +554,7 @@ start yourself.
 npm install
 npm run dev -- --host 127.0.0.1   # http://127.0.0.1:5173
 npm run build                     # type-check, then production build into dist/
-npm test                          # 569 unit tests (Bun test runner)
+npm test                          # 580 unit tests (Bun test runner)
 npm run bench                     # engine benchmark (needs Bun)
 npm run icons                     # regenerate PWA icons
 ```
@@ -924,17 +924,16 @@ for the measured numbers.
 
 ## Verification
 
-- Three-month roadmap wave: checked in Chromium against the dev build. The Settings import
-  sheets opened, and local test files rendered previews for a product CSV (1 product ready,
-  40 g serving, 200 kcal) and a health CSV (2 dates, 2 weigh-ins, 6 vital values, 0 skipped).
-  Plan's Foods tab added Banana to breakfast, the shopping list showed 118 g, and removing it
-  restored the empty plan. The Nutrients report showed the thin-data message with 1 logged
-  day, then 53 / 100 with 7 seeded days and 10 of 10 nutrients. Progress showed a suggested
-  target of 2,470 kcal and its **Use suggested target** button. The browser check did not
-  click the import or apply buttons; those write paths, plus the custom-food label form's
-  blank versus explicit-zero fields, are covered by unit and DOM tests, and seeding was
-  in-memory only. One independent audit then ran; its findings were fixed and covered by
-  tests, and the browser write clicks were not repeated after those fixes.
+- Three-month roadmap wave: checked in Chromium after the audit fixes. Product and health
+  import previews rendered from local test files (1 product ready, 1 skipped; 3 health dates,
+  2 weigh-ins, 15 vital values, 6 existing values kept, 0 rows skipped); clicking **Import**
+  wrote both files. The custom-food form created a food with explicit zero values and saved
+  an edit from 400 to 420 kcal per 100 g. Plan's Foods tab added Banana to breakfast, the
+  shopping list showed 118 g, and removing it restored the empty plan. The Nutrients report
+  showed the thin-data message with 1 logged day, then 53 / 100 with 7 seeded days and 10 of
+  10 nutrients. Progress showed a 2,400 kcal adaptive suggestion (214 below the 2,614 kcal
+  estimate); clicking **Use suggested target** wrote manual targets and left the profile
+  unchanged. The original seeded local state was restored after the check.
 - Nutrient trend: checked in Chromium with the 30/90-day toggle, nutrient switching, target
   line, gaps and coverage text, plus the message for a nutrient with no values.
 - Barcode-to-label capture: an unknown code opened the label form with the barcode attached,
@@ -946,7 +945,7 @@ for the measured numbers.
 - `.github/workflows/ci.yml` runs `npm ci`, the production build and the full test suite on
   every push and pull request.
 - `npm run build` — TypeScript strict type-check plus production build.
-- `npm test` — 569 tests / 8,239 assertions across 50 files, covering date-key arithmetic,
+- `npm test` — 580 tests / 8,296 assertions across 50 files, covering date-key arithmetic,
   goal presets, 7/30-day nutrient reports and 30/90-day nutrient trends, reference intakes and
   custom micronutrient targets,
   photo downscale/type guards,
@@ -1084,11 +1083,10 @@ for the measured numbers.
 
 Not exercised end to end: live camera detection, the real ZXing decoder, torch control or
 photo decoding in this camera-less preview host; CSV download in a browser save dialog, the
-system print dialog and paper output, custom-food edit/delete confirmation, measurement
-delete, iOS Safari install, an import of an externally edited file through a real file
-picker, completing a product or health CSV import or applying the adaptive target in the
-browser (their write paths are covered by unit tests), and screen-reader traversal. The CSV contents themselves are covered by a test,
-including cardio and spreadsheet-formula neutralisation.
+system print dialog and paper output, custom-food delete confirmation, measurement delete,
+iOS Safari install, an import of an externally edited file through a real file picker, and
+screen-reader traversal. The CSV contents themselves are covered by a test, including cardio
+and spreadsheet-formula neutralisation.
 
 ## License
 

@@ -218,6 +218,7 @@ Next bar,200,2,2,2
   test('rejects unreadable files with specific errors', () => {
     expectCode(() => parseProductFile('   '), 'empty');
     expectCode(() => parseProductFile('[{"name":"x"}]', { byteLength: MAX_PRODUCT_FILE_BYTES + 1 }), 'too-large');
+    expectCode(() => parseProductFile('x'.repeat(MAX_PRODUCT_FILE_BYTES + 1)), 'too-large');
     expectCode(() => parseProductFile('{not json', { filename: 'products.json' }), 'bad-json');
     expectCode(() => parseProductFile('{"items": []}', { filename: 'products.json' }), 'invalid-format');
     expectCode(() => parseProductFile('[]', { filename: 'products.json' }), 'no-rows');

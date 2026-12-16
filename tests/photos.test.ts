@@ -1,8 +1,10 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, jest, test } from 'bun:test';
 import {
+  PHOTO_DB_OPEN_TIMEOUT_MS,
   fitPhoto,
   isAllowedPhotoType,
   isPhotoDate,
+  listProgressPhotos,
   photoSizeLabel,
   sortProgressPhotos,
   type ProgressPhoto,
@@ -91,5 +93,47 @@ describe('progress photo helpers', () => {
       'old',
     ]);
     expect(rows.map((row) => row.id)).toEqual(['old', 'same-day-new', 'new-day', 'same-day-old']);
+  });
+
+  test('times out when the photo database open never settles', async () => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    const request = {} as IDBOpenDBRequest;
+    Object.defineProperty(globalThis, 'indexedDB', {
+      configurable: true,
+      writable: true,
+      value: { open: () => request },
+    });
+    const realSetTimeout = globalThis.setTimeout;
+    const realClearTimeout = globalThis.clearTimeout;
+    jest.useFakeTimers();
+    let guard: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const pending = listProgressPhotos();
+      const result = pending.then(
+        () => 'resolved',
+        (error: unknown) => (error instanceof Error ? error.message : String(error))
+      );
+      jest.advanceTimersByTime(PHOTO_DB_OPEN_TIMEOUT_MS);
+      const settled = await Promise.race([
+        result,
+        new Promise<string>((resolve) => {
+          guard = realSetTimeout(() => resolve('still pending'), 50);
+        }),
+      ]);
+      expect(settled).toBe('Photos took too long to open. Try again.');
+
+      let closed = false;
+      Object.defineProperty(request, 'result', {
+        configurable: true,
+        value: { close: () => { closed = true; } },
+      });
+      request.onsuccess?.call(request, {} as Event);
+      expect(closed).toBe(true);
+    } finally {
+      if (guard !== undefined) realClearTimeout(guard);
+      jest.useRealTimers();
+      if (previous) Object.defineProperty(globalThis, 'indexedDB', previous);
+      else delete (globalThis as { indexedDB?: unknown }).indexedDB;
+    }
   });
 });

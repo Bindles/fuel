@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FOODS } from '../src/data/foods';
+import { parseCsvRecords } from '../src/lib/csv';
 import { EXTRA_MICRO_KEYS, type ExtraMicros } from '../src/lib/nutrition';
 
 const SOURCE_URL =
@@ -49,40 +50,10 @@ const BASE_IDS: Record<string, 'kcal' | 'p' | 'c' | 'f' | 'sugar' | 'satFat' | '
   '1093': 'sodium',
 };
 
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else quoted = false;
-      } else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') {
-      row.push(field);
-      field = '';
-    } else if (ch === '\n') {
-      row.push(field);
-      field = '';
-      if (row.length > 1 || row[0] !== '') rows.push(row);
-      row = [];
-    } else if (ch !== '\r') field += ch;
-  }
-  if (field || row.length) {
-    row.push(field);
-    rows.push(row);
-  }
-  return rows;
-}
-
 function table(name: string): Record<string, string>[] {
-  const rows = parseCsv(readFileSync(join(DIR, name), 'utf8'));
+  const rows = parseCsvRecords(readFileSync(join(DIR, name), 'utf8'), ',').map(
+    (record) => record.cells
+  );
   const header = rows[0];
   return rows.slice(1).map((values) => {
     const out: Record<string, string> = {};
@@ -566,8 +537,6 @@ function main(): void {
     lines.push(`  '${id}': { ${parts.join(', ')} },`);
   }
   lines.push('};');
-  lines.push('');
-  lines.push('export const EXTRA_MICRO_IDS = Object.keys(EXTRA_MICROS);');
   lines.push('');
   writeFileSync('src/data/micronutrients.ts', lines.join('\n'));
 

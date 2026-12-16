@@ -475,7 +475,7 @@ two-tab run are **UNVERIFIED**; their steps are in the
 [real-device check plan](development.md#real-device-checks). The encrypted-folder reload also
 still needs a real browser check.
 
-The test suite is **569 tests / 8,239 assertions** across 50 files, using Bun's test runner
+The test suite is **580 tests / 8,296 assertions** across 50 files, using Bun's test runner
 and happy-dom. It covers:
 
 - date arithmetic and local-time keys,

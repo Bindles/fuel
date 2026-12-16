@@ -225,12 +225,13 @@ export async function listBackupFiles(
         /* the file may vanish between listing and reading */
       }
       files.push({ name: entry.name, size, lastModified });
-      if (files.length >= MAX_BACKUP_FILES) break;
     }
   } catch {
     return [];
   }
-  return files.sort((a, b) => b.lastModified - a.lastModified || b.name.localeCompare(a.name));
+  return files
+    .sort((a, b) => b.lastModified - a.lastModified || b.name.localeCompare(a.name))
+    .slice(0, MAX_BACKUP_FILES);
 }
 
 export async function removeBackupFile(

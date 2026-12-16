@@ -9,10 +9,13 @@ import {
   disableBackupEncryption,
   isBackupFileName,
   listStoredBackups,
+  lockAutoBackup,
   openStoredBackup,
   safetyCopyName,
   setBackupPassphrase,
   stopAutoBackup,
+  subscribeAutoBackup,
+  unlockAutoBackup,
   writeBackupFile,
   writeSafetyCopy,
   type BackupDirectoryHandle,
@@ -38,6 +41,7 @@ import {
 interface MemoryFolderOptions {
   ignoreWrites?: () => boolean;
   corruptEncrypted?: () => boolean;
+  beforeWriteClose?: (name: string) => Promise<void> | void;
 }
 
 function memoryFolder(options: MemoryFolderOptions = {}) {
@@ -57,6 +61,7 @@ function memoryFolder(options: MemoryFolderOptions = {}) {
               buffer = typeof data === 'string' ? data : await data.text();
             },
             async close() {
+              await options.beforeWriteClose?.(name);
               if (options.ignoreWrites?.()) return;
               let text = buffer;
               if (options.corruptEncrypted?.() && text.includes('fuel-encrypted')) {
@@ -153,6 +158,9 @@ function installFakeFolder(options: MemoryFolderOptions = {}) {
     setCorruptEncrypted(value: boolean) {
       options.corruptEncrypted = () => value;
     },
+    setBeforeWriteClose(block?: (name: string) => Promise<void> | void) {
+      options.beforeWriteClose = block;
+    },
     restore() {
       if (previousWindow === undefined) delete target.window;
       else target.window = previousWindow;
@@ -168,6 +176,22 @@ async function resetBackupTest(): Promise<void> {
   await stopAutoBackup();
   hydrate(emptyState());
   flush();
+}
+
+function holdNextWrite(env: ReturnType<typeof installFakeFolder>) {
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    release = () => resolve();
+  });
+  let started!: () => void;
+  const writeStarted = new Promise<void>((resolve) => {
+    started = () => resolve();
+  });
+  env.setBeforeWriteClose(async () => {
+    started();
+    await blocked;
+  });
+  return { writeStarted, release };
 }
 
 function folderThatWrites(files: Map<string, string>) {
@@ -397,6 +421,134 @@ describe('automatic local backup', () => {
       expect(await disableBackupEncryption()).toBe(true);
       expect(autoBackupStatus().encrypted).toBe(false);
       expect(env.files.get(name)?.text).not.toContain('fuel-encrypted');
+    } finally {
+      await resetBackupTest();
+      env.restore();
+    }
+  });
+
+  test('a backup requested during another write still runs', async () => {
+    const env = installFakeFolder();
+    let unsubscribe = (): void => {};
+    try {
+      hydrate(emptyState());
+      expect((await chooseAutoBackupFolder()).ok).toBe(true);
+      expect(await backupNow()).toBe(true);
+      const savingStates: boolean[] = [];
+      unsubscribe = subscribeAutoBackup(() => {
+        savingStates.push(autoBackupStatus().saving);
+      });
+      const { writeStarted, release } = holdNextWrite(env);
+
+      const first = backupNow();
+      await writeStarted;
+      const second = backupNow();
+      release();
+
+      expect(await first).toBe(true);
+      expect(await second).toBe(true);
+      expect(savingStates[savingStates.length - 1]).toBe(false);
+      expect(savingStates.slice(0, -1).every(Boolean)).toBe(true);
+    } finally {
+      unsubscribe();
+      await resetBackupTest();
+      env.restore();
+    }
+  });
+
+  test('an encryption change waits for a backup in progress', async () => {
+    const env = installFakeFolder();
+    try {
+      hydrate(emptyState());
+      expect((await chooseAutoBackupFolder()).ok).toBe(true);
+      const { writeStarted, release } = holdNextWrite(env);
+
+      const first = backupNow();
+      await writeStarted;
+      const encrypting = setBackupPassphrase('correct horse battery');
+      release();
+
+      expect(await first).toBe(true);
+      expect(await encrypting).toBe(true);
+      expect(autoBackupStatus().encrypted).toBe(true);
+      const name = backupFileName();
+      expect(env.files.get(name)?.text).toContain('fuel-encrypted');
+      expect((await openStoredBackup(name, 'correct horse battery')).ok).toBe(true);
+    } finally {
+      await resetBackupTest();
+      env.restore();
+    }
+  });
+
+  test('turning encryption off waits for a backup in progress', async () => {
+    const env = installFakeFolder();
+    try {
+      hydrate(emptyState());
+      expect((await chooseAutoBackupFolder()).ok).toBe(true);
+      expect(await setBackupPassphrase('correct horse battery')).toBe(true);
+      const { writeStarted, release } = holdNextWrite(env);
+
+      const first = backupNow();
+      await writeStarted;
+      const disabling = disableBackupEncryption();
+      release();
+
+      expect(await first).toBe(true);
+      expect(await disabling).toBe(true);
+      expect(autoBackupStatus().encrypted).toBe(false);
+      const name = backupFileName();
+      expect(env.files.get(name)?.text).not.toContain('fuel-encrypted');
+      expect((await openStoredBackup(name)).ok).toBe(true);
+    } finally {
+      await resetBackupTest();
+      env.restore();
+    }
+  });
+
+  test('a failed queued encryption change does not undo a later stop', async () => {
+    const env = installFakeFolder();
+    try {
+      hydrate(emptyState());
+      expect((await chooseAutoBackupFolder()).ok).toBe(true);
+      expect(await setBackupPassphrase('correct horse battery')).toBe(true);
+      const { writeStarted, release } = holdNextWrite(env);
+
+      const first = backupNow();
+      await writeStarted;
+      const disabling = disableBackupEncryption();
+      await stopAutoBackup();
+      release();
+
+      expect(await first).toBe(false);
+      expect(await disabling).toBe(false);
+      expect(autoBackupStatus().encrypted).toBe(false);
+      expect(autoBackupStatus().saving).toBe(false);
+      expect(localStorage.getItem('fuel.backup.encrypt')).toBe('0');
+    } finally {
+      await resetBackupTest();
+      env.restore();
+    }
+  });
+
+  test('unlocking checks the newest encrypted file when a newer plain file exists', async () => {
+    const env = installFakeFolder();
+    try {
+      hydrate(emptyState());
+      expect((await chooseAutoBackupFolder()).ok).toBe(true);
+      expect(await setBackupPassphrase('correct horse battery')).toBe(true);
+      const encryptedName = backupFileName();
+      const encryptedText = env.files.get(encryptedName)!.text;
+      expect(encryptedText).toContain('fuel-encrypted');
+
+      lockAutoBackup();
+      env.files.set(safetyCopyName('newer-plain'), {
+        text: backupJson(emptyState()),
+        lastModified: Date.now() + 60_000,
+      });
+
+      expect(await unlockAutoBackup('wrong horse battery')).toBe(false);
+      expect(autoBackupStatus().error).toContain('did not unlock');
+      expect(env.files.get(encryptedName)?.text).toBe(encryptedText);
     } finally {
       await resetBackupTest();
       env.restore();

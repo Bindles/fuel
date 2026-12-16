@@ -69,22 +69,24 @@ keep loading.
 
 ### Verification
 
-- `bun test`: 569 pass, 0 fail, 8,239 assertions across 50 files.
+- `bun test`: 580 pass, 0 fail, 8,296 assertions across 50 files.
 - `npx tsc --noEmit`: clean.
-- `npm run build`: clean; 332 modules transformed. Startup JS is 203.85 kB (63.46 kB gzip);
-  CSS is 76.30 kB (14.17 kB gzip); the progress chunk is 69.46 kB (20.85 kB gzip), settings
-  is 84.49 kB (24.22 kB gzip), plan is 12.29 kB (4.12 kB gzip), foods is 19.99 kB
-  (6.65 kB gzip), micro-targets is 8.27 kB (3.41 kB gzip) and scan is 6.88 kB (2.93 kB gzip).
-  Whole `dist` is 1,148,208 bytes (1,148.2 KB): installed core 693,858 bytes (693.9 KB) and
+- `npm run build`: clean; 332 modules transformed. Startup JS is 203.91 kB (63.51 kB gzip);
+  CSS is 76.30 kB (14.17 kB gzip); the progress chunk is 69.31 kB (20.80 kB gzip), settings
+  is 84.54 kB (24.23 kB gzip), plan is 12.30 kB (4.12 kB gzip), foods is 20.07 kB
+  (6.68 kB gzip), micro-targets is 8.27 kB (3.41 kB gzip) and scan is 6.88 kB (2.93 kB gzip).
+  Whole `dist` is 1,148,239 bytes (1,148.2 KB): installed core 693,889 bytes (693.9 KB) and
   optional scanner 454,350 bytes (454.4 KB).
 - `bun run bench`: all checks pass.
-- Chromium browser check: product and health import previews rendered from local test files;
-  Plan's Foods tab added and removed Banana and updated the shopping list; the Nutrients
-  report showed the thin-data message and a 53 / 100 score on seeded 7-day data; Progress
-  showed a 2,470 kcal adaptive suggestion and its apply button. Imports were previewed only,
-  and the adaptive button was not applied in the browser. After the audit fixes, the import,
-  apply and custom-food form write paths were covered by Bun DOM tests, not re-clicked in a
-  real browser.
+- Chromium browser check after the audit fixes: product and health import previews rendered
+  from local test files, and the **Import** buttons wrote both files (`1 product imported ·
+  1 barcode linked · 1 skipped`; `Imported 2 weigh-ins and 15 vital values · 6 existing or
+  repeated values kept`). The custom-food form created a food with explicit zero values and
+  saved an edit from 400 to 420 kcal per 100 g. Plan's Foods tab added and removed Banana and
+  updated the shopping list; the Nutrients report showed the thin-data message and a 53 / 100
+  score on seeded 7-day data; Progress showed a 2,400 kcal adaptive suggestion (214 lower
+  than the 2,614 kcal estimate), and **Use suggested target** wrote manual targets and left
+  the profile unchanged. The seeded local state was restored after the check.
 
 ## Unreleased — nutrient trend view
 
@@ -127,7 +129,7 @@ A focused view over the existing nutrient report. No stored data shape changes.
 ## Unreleased — barcode label capture and lookup
 
 Barcode-to-label capture with an optional online prefill. The stored data shape does not
-change. This work is uncommitted and not deployed.
+change. This work is on local `main` and not yet pushed or deployed.
 
 ### Added
 
@@ -197,7 +199,7 @@ exports, local diaries and mirrors migrate with an empty map and keep the refere
 ## Unreleased — backup and data safety
 
 A backup and data-safety pass. The stored data shape does not change; existing exports and
-local diaries remain compatible. This work is uncommitted and not deployed.
+local diaries remain compatible. This work is on local `main` and not yet pushed or deployed.
 
 ### Added
 
@@ -242,7 +244,7 @@ local diaries remain compatible. This work is uncommitted and not deployed.
   write.
 - Tests grew to 365 across 32 files (2,054 assertions) during this pass; the parity pass
   below brings the full suite to 446 across 40 files.
-- The production build adds a 17.90 kB (6.39 kB gzip) backup chunk; the Settings chunk is
+- The production build adds an 18.05 kB (6.47 kB gzip) backup chunk; the Settings chunk is
   58.29 kB (16.73 kB gzip) before the parity pass.
 
 ## Unreleased — Cronometer and MyFitnessPal parity

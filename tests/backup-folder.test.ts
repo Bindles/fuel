@@ -4,6 +4,7 @@ import {
   backupIsNewer,
   backupSavedAt,
   listBackupFiles,
+  MAX_BACKUP_FILES,
   planBackupCleanup,
   readBackupText,
   safetyCopyName,
@@ -176,6 +177,20 @@ describe('backup file helpers', () => {
       'fuel-2026-12-08.json',
     ]);
     expect(files.map((file) => file.size)).toEqual([50, 30, 20, 0]);
+  });
+
+  test('caps the listing after sorting so the newest files win', async () => {
+    const entries: FakeEntry[] = Array.from({ length: MAX_BACKUP_FILES + 1 }, (_, index) => ({
+      name: `fuel-2026-12-11-${String(index).padStart(6, '0')}-before-test.json`,
+      size: 10,
+      lastModified: index + 1,
+    }));
+
+    const files = await listBackupFiles(fakeDirectory(entries));
+
+    expect(files).toHaveLength(MAX_BACKUP_FILES);
+    expect(files[0]?.name).toBe('fuel-2026-12-11-000500-before-test.json');
+    expect(files.some((file) => file.name.includes('000000-before-test'))).toBe(false);
   });
 
   test('keeps recent files, the newest of each old month and safety copies', () => {

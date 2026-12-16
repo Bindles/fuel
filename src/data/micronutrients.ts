@@ -306,5 +306,3 @@ export const EXTRA_MICROS: Record<string, ExtraMicros> = {
   'rose-wine': { calcium: 10, iron: 0.2, potassium: 59, magnesium: 10, zinc: 0.11, vitaminB12: 0.01, folate: 1 },
   'energy-drink-sugar-free': { vitaminC: 25, vitaminB12: 2.5, folate: 283 },
 };
-
-export const EXTRA_MICRO_IDS = Object.keys(EXTRA_MICROS);

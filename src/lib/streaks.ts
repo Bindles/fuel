@@ -1,4 +1,5 @@
-import { addDays, daysBetween, fromKey, toKey } from './date';
+import { addDays, daysBetween, isDateKey } from './date';
+import { withinCalorieTarget } from './nutrition';
 import type { Entry } from './store';
 
 export interface StreakCell {
@@ -21,13 +22,6 @@ export interface StreakSummary {
   todayLogged: boolean;
   /** Oldest first, ending today. */
   cells: StreakCell[];
-}
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Reject impossible keys such as 2026-02-31, not just malformed ones. */
-function isDateKey(value: string): boolean {
-  return DATE_RE.test(value) && toKey(fromKey(value)) === value;
 }
 
 /**
@@ -89,11 +83,7 @@ export function streakSummary(
       date,
       logged,
       kcal,
-      targetHit:
-        logged &&
-        options.targetKcal > 0 &&
-        kcal >= options.targetKcal * 0.9 &&
-        kcal <= options.targetKcal * 1.1,
+      targetHit: logged && withinCalorieTarget(kcal, options.targetKcal),
     });
   }
 

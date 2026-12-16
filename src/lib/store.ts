@@ -6,7 +6,7 @@
 import { FOODS, FOOD_BY_ID, type Food } from '../data/foods';
 import { uid } from './format';
 import { save, writeMirror } from './db';
-import { addDays, daysBetween, todayKey } from './date';
+import { addDays, daysBetween, isDateKey, todayKey } from './date';
 import {
   autoTargets,
   exerciseBurn,
@@ -610,10 +610,8 @@ function sanitizePortions(raw: unknown): Record<string, number> {
   return out;
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 function isDate(value: unknown): value is string {
-  return typeof value === 'string' && DATE_RE.test(value);
+  return typeof value === 'string' && isDateKey(value);
 }
 
 function optionalNutrient(value: unknown, max: number): number | undefined {
@@ -1912,7 +1910,7 @@ export function addPlannedMeal(date: string, meal: Meal, refId: string, servings
     date,
     meal,
     ...(isRecipe ? { recipeId: refId } : { foodId: refId }),
-    servings: Math.max(1, Math.min(12, Math.round(servings))),
+    servings: Math.max(1, Math.min(12, Math.round(Number.isFinite(servings) ? servings : 1))),
   });
   commit();
   return true;
@@ -1948,10 +1946,12 @@ export function logPlannedMeal(id: string): Entry | null {
 export function logPlannedDay(date: string): number {
   const items = plannedFor(date);
   let count = 0;
+  const logged = new Set<string>();
   const at = Date.now();
   for (const item of items) {
     const resolved = plannedFood(item);
     if (!resolved) continue;
+    logged.add(item.id);
     state.entries.push({
       id: uid(),
       date,
@@ -1965,7 +1965,6 @@ export function logPlannedDay(date: string): number {
     count++;
   }
   if (count) {
-    const logged = new Set(items.map((item) => item.id));
     state.plan = state.plan.filter((item) => !logged.has(item.id));
     commit();
   }

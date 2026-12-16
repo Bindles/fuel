@@ -80,8 +80,10 @@ describe('planning a single food', () => {
 
     addPlannedMeal('2026-12-02', 'lunch', 'banana', 0);
     addPlannedMeal('2026-12-03', 'dinner', 'banana', 99);
+    addPlannedMeal('2026-12-05', 'snack', 'banana', Number.NaN);
     expect(plannedFor('2026-12-02')[0].servings).toBe(1);
     expect(plannedFor('2026-12-03')[0].servings).toBe(12);
+    expect(plannedFor('2026-12-05')[0].servings).toBe(1);
     expect(addPlannedMeal('2026-12-04', 'snack', 'not-a-food')).toBe(false);
     expect(plannedFor('2026-12-04')).toEqual([]);
   });
@@ -121,6 +123,21 @@ describe('planning a single food', () => {
     const entries = getState().entries.filter((entry) => entry.date === '2026-12-03');
     expect(entries.map((entry) => entry.name).sort()).toEqual(['Banana', 'Banana bowl']);
     expect(plannedFor('2026-12-03')).toEqual([]);
+  });
+
+  test('keeps unresolved plan rows when logging a day', () => {
+    hydrate(emptyState());
+    addPlannedMeal('2026-12-03', 'lunch', 'banana', 1);
+    getState().plan.push({
+      id: 'ghost-plan',
+      date: '2026-12-03',
+      meal: 'dinner',
+      foodId: 'ghost',
+      servings: 1,
+    });
+
+    expect(logPlannedDay('2026-12-03')).toBe(1);
+    expect(plannedFor('2026-12-03').map((row) => row.id)).toEqual(['ghost-plan']);
   });
 
   test('aggregates planned foods and recipe ingredients in the shopping list', () => {
@@ -280,6 +297,23 @@ describe('plan sheet with foods and recipes', () => {
     const row = plannedFor('2026-12-01')[0];
     expect(row.recipeId).toBe('recipe-bowl');
     expect(row.foodId).toBeUndefined();
+  });
+
+  test('resets servings to one when switching tabs', () => {
+    seedRecipe();
+    openPlanSheet({ date: '2026-12-01', meal: 'dinner', initialRecipeId: 'recipe-bowl' });
+    document.querySelector<HTMLButtonElement>('[data-servings="3"]')?.click();
+    expect(document.querySelector('[data-servings="3"]')?.classList.contains('is-on')).toBe(true);
+
+    document.querySelector<HTMLButtonElement>('[data-plan-tab="foods"]')?.click();
+    const input = document.querySelector<HTMLInputElement>('#plan-query')!;
+    input.value = 'banana';
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    document.querySelector<HTMLButtonElement>('#plan-body [data-pick="banana"]')?.click();
+    expect(document.querySelector('[data-servings="1"]')?.classList.contains('is-on')).toBe(true);
+    expect(document.querySelector('[data-servings="3"]')?.classList.contains('is-on')).toBe(false);
+    document.querySelector<HTMLButtonElement>('#add-plan')?.click();
+    expect(plannedFor('2026-12-01').find((row) => row.foodId === 'banana')?.servings).toBe(1);
   });
 
   test('shows a readable no-match message and clears the selection on tab switch', () => {

@@ -111,8 +111,8 @@ cards and the release gate landed locally in one pass:
 | Wider micronutrient coverage | 54 reviewed USDA rows; coverage 241 → **295 of 448** | `micros.test.ts` asserts 295 |
 | Transparent nutrient-density score | Report score with formula, coverage and data gate; missing nutrients excluded | 35 across nutrient and sheet suites |
 | Adaptive target suggestion | Progress suggests a target from maintenance and the goal; applies as manual targets only on request | 13 |
-| Plan any food | Optional `foodId` on planned meals; Recipes/Foods picker with typo-tolerant search; shopping-list grams; migration | 16 |
-| Health CSV import | Weight and vitals with kg/lb, ranges, zero ketones, preview, existing-values-win merge and one-commit save | 14 |
+| Plan any food | Optional `foodId` on planned meals; Recipes/Foods picker with typo-tolerant search; shopping-list grams; migration | 18 |
+| Health CSV import | Weight and vitals with kg/lb, ranges, zero ketones, preview, existing-values-win merge and one-commit save | 15 |
 
 The audit pass added `tests/food-form.test.ts` (3 tests) for blank versus explicit-zero
 custom-food labels and shared CSV parsing for all three import paths.
@@ -127,7 +127,7 @@ cards, one flat wave, integration between waves, then full checks.
 | Nutrient report and trend | `src/lib/nutrients.ts`, `src/ui/charts.ts`, `src/ui/sheets/nutrients.ts`, `tests/nutrients.test.ts`, `tests/nutrients-sheet.test.ts`, `tests/charts.test.ts` | 30 tests |
 | Custom micronutrient targets | `src/lib/nutrition.ts`, `src/lib/nutrients.ts`, `src/lib/store.ts`, `src/ui/sheets/micro-targets.ts`, `tests/micro-targets.test.ts`, `tests/micro-targets-sheet.test.ts` | 12 tests |
 | Goal presets | `src/lib/goal-presets.ts`, `src/ui/sheets/goals.ts`, `tests/goal-presets.test.ts`, `tests/goals-sheet.test.ts` | 20 tests |
-| Progress photos | `src/lib/photos.ts`, `src/ui/sheets/photos.ts`, `tests/photos.test.ts` | 8 tests |
+| Progress photos | `src/lib/photos.ts`, `src/ui/sheets/photos.ts`, `tests/photos.test.ts` | 9 tests |
 | Multi-day logging | `src/ui/sheets/food.ts`, `src/lib/multi-day.ts`, `tests/multi-day.test.ts` | 12 tests |
 | Streak stats | `src/lib/streaks.ts`, `src/ui/sheets/streaks.ts`, `tests/streaks.test.ts` | 12 tests |
 | Glucose and ketones | `src/ui/sheets/vitals.ts`, `src/lib/vital-format.ts`, `tests/vitals.test.ts` | 8 tests |
@@ -147,28 +147,32 @@ report: 15,000 synthetic entries over 30 days build in **15–25 ms** on this ma
 
 ## Verification
 
-- `bun test`: **569 pass, 0 fail** across 50 files (8,239 assertions).
+- `bun test`: **580 pass, 0 fail** across 50 files (8,296 assertions).
 - `npx tsc --noEmit`: clean.
-- `npm run build`: clean; 332 modules transformed. Startup JS is 203.85 kB (63.46 kB gzip);
+- `npm run build`: clean; 332 modules transformed. Startup JS is 203.91 kB (63.51 kB gzip);
   CSS is 76.30 kB (14.17 kB gzip); the lazy scan screen is 6.88 kB (2.93 kB gzip), the foods
-  form is 19.99 kB (6.65 kB gzip), and the micronutrient-target sheet is 8.27 kB
-  (3.41 kB gzip). The whole `dist` is 1,148,208 bytes (1,148.2 KB): installed core 693,858
+  form is 20.07 kB (6.68 kB gzip), and the micronutrient-target sheet is 8.27 kB
+  (3.41 kB gzip). The whole `dist` is 1,148,239 bytes (1,148.2 KB): installed core 693,889
   bytes (693.9 KB) plus optional scanner 454,350 bytes (454.4 KB).
 - `bun run bench`: all checks pass.
-- The roadmap wave was checked in Chromium: the Settings Data entries opened the product and
-  health import sheets, and local test files rendered previews (1 product ready; 2 health
-  dates, 2 weigh-ins and 6 vital values). Plan's Foods tab added Banana to breakfast, the
-  shopping list showed 118 g, and it was removed cleanly. The nutrient report showed the
+- The roadmap wave was checked in Chromium after the audit fixes: the Settings Data entries
+  opened the product and health import sheets, and local test files rendered previews (1
+  product ready, 1 skipped; 3 health dates, 2 weigh-ins, 15 vital values, 6 existing values
+  kept, 0 rows skipped). Clicking **Import** wrote both files (toasts: `1 product imported ·
+  1 barcode linked · 1 skipped` and `Imported 2 weigh-ins and 15 vital values · 6 existing or
+  repeated values kept`). The custom-food form created a food with explicit zero values and
+  saved an edit from 400 to 420 kcal per 100 g. Plan's Foods tab added Banana to breakfast,
+  the shopping list showed 118 g, and it was removed cleanly. The nutrient report showed the
   thin-data message at 1 logged day and 53 / 100 (10 of 10 nutrients, 7 logged days) on
-  seeded data; Progress showed a 2,470 kcal adaptive suggestion and its apply button. An
-  independent audit then fixed the explicit-zero, kJ, single-commit import, shared CSV parser
-  and Plan food-search findings. The import, apply and custom-food form write paths are
-  covered by unit and DOM tests; they were not clicked in a real browser. Earlier checks in
-  Chromium covered the nutrient trend, scan-to-label form, optional Open Food Facts prefill
-  and CSP allowance.
-- The folder picker, iPhone share sheet, two-tab backup conflict, camera scan, photo capture
-  and reload persistence still need a human browser and phone. The photo path uses
-  IndexedDB and canvas, which Bun tests cannot exercise.
+  seeded data; Progress showed a 2,400 kcal adaptive suggestion (214 below 2,614 kcal), and
+  **Use suggested target** wrote manual targets and left the profile unchanged. The original
+  seeded local state was restored after the check. The audit had fixed the explicit-zero, kJ,
+  single-commit import, shared CSV parser and Plan food-search findings; those fixes are
+  covered by tests. Earlier checks in Chromium covered the nutrient trend, scan-to-label
+  form, optional Open Food Facts prefill and CSP allowance.
+- The folder picker, iPhone share sheet, Firefox download, two-tab backup conflict, camera
+  scan, photo capture and reload persistence still need a human browser and phone. The photo
+  path uses IndexedDB and canvas, which Bun tests cannot exercise.
 
 ## Remaining work, in order
 

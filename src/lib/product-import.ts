@@ -504,7 +504,8 @@ export function parseProductFile(
   text: string,
   options: { byteLength?: number; filename?: string } = {}
 ): ParsedProducts {
-  if (options.byteLength !== undefined && options.byteLength > MAX_PRODUCT_FILE_BYTES) {
+  const bytes = options.byteLength ?? new TextEncoder().encode(text).byteLength;
+  if (bytes > MAX_PRODUCT_FILE_BYTES) {
     throw new ProductImportError('too-large');
   }
   const clean = text.replace(/^\uFEFF/, '');

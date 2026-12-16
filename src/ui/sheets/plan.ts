@@ -175,6 +175,7 @@ export function openPlanSheet(options: { date: string; meal: Meal; initialRecipe
       const next: PlanTab = button.dataset.planTab === 'foods' ? 'foods' : 'recipes';
       if (next === tab) return;
       tab = next;
+      servings = 1;
       query = '';
       input.value = '';
       selected = null;

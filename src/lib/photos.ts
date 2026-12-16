@@ -3,6 +3,7 @@
  * state, localStorage or the JSON backup. The UI downscales them before saving
  * so a year of weekly photos stays small.
  */
+import { isDateKey } from './date';
 
 export interface ProgressPhoto {
   id: string;
@@ -25,6 +26,7 @@ export interface PhotoInput {
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 export const MAX_PHOTO_EDGE = 1200;
 export const MAX_PHOTO_NOTE = 200;
+export const PHOTO_DB_OPEN_TIMEOUT_MS = 1_500;
 
 const DB_NAME = 'fuel-photos';
 const DB_VERSION = 1;
@@ -32,6 +34,7 @@ const STORE = 'photos';
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const UNAVAILABLE = 'Photos are not available in this browser';
+const OPEN_TIMEOUT = 'Photos took too long to open. Try again.';
 
 /** Only raster formats the canvas can read and re-encode safely. */
 export function isAllowedPhotoType(file: File): boolean {
@@ -57,12 +60,7 @@ export function fitPhoto(
 
 /** A real calendar date in the local diary format. */
 export function isPhotoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(year, month - 1, day);
-  return (
-    date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
-  );
+  return isDateKey(value);
 }
 
 /** Compact size in MB for a photo card. */
@@ -88,13 +86,32 @@ function openDb(): Promise<IDBDatabase> {
 
   return new Promise((resolve, reject) => {
     let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let request: IDBOpenDBRequest;
+    const finish = (db: IDBDatabase): void => {
+      if (settled) {
+        db.close();
+        return;
+      }
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+    const fail = (message: string): void => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      reject(new Error(message));
+    };
     try {
       request = indexedDB.open(DB_NAME, DB_VERSION);
     } catch {
-      reject(new Error(UNAVAILABLE));
+      fail(UNAVAILABLE);
       return;
     }
+    // A wedged database can leave open() pending forever and hang the sheet.
+    timer = setTimeout(() => fail(OPEN_TIMEOUT), PHOTO_DB_OPEN_TIMEOUT_MS);
 
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -103,26 +120,9 @@ function openDb(): Promise<IDBDatabase> {
         store.createIndex('date', 'date');
       }
     };
-    request.onsuccess = () => {
-      const db = request.result;
-      if (settled) {
-        db.close();
-        return;
-      }
-      settled = true;
-      db.onversionchange = () => db.close();
-      resolve(db);
-    };
-    request.onerror = () => {
-      if (settled) return;
-      settled = true;
-      reject(new Error(UNAVAILABLE));
-    };
-    request.onblocked = () => {
-      if (settled) return;
-      settled = true;
-      reject(new Error('Close other Fuel tabs, then try again'));
-    };
+    request.onsuccess = () => finish(request.result);
+    request.onerror = () => fail(UNAVAILABLE);
+    request.onblocked = () => fail('Close other Fuel tabs, then try again');
   });
 }
 

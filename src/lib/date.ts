@@ -18,6 +18,13 @@ export function todayKey(): string {
   return toKey(new Date());
 }
 
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True only for a real calendar key such as 2026-12-13, not 2026-02-31. */
+export function isDateKey(value: string): boolean {
+  return DATE_KEY_RE.test(value) && toKey(fromKey(value)) === value;
+}
+
 export function addDays(key: string, delta: number): string {
   const date = fromKey(key);
   date.setDate(date.getDate() + delta);

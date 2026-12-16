@@ -207,6 +207,10 @@ describe('health CSV parsing', () => {
         }),
       'too-large'
     );
+    expectHealthError(
+      () => parseHealthCsv('x'.repeat(MAX_HEALTH_FILE_BYTES + 1)),
+      'too-large'
+    );
     const many =
       'date,weight\n' +
       Array.from({ length: MAX_HEALTH_ROWS + 1 }, () => '2025-01-01,70').join('\n');
@@ -410,6 +414,28 @@ describe('health import sheet', () => {
     expect(document.querySelector<HTMLButtonElement>('#health-import')?.disabled).toBe(true);
     expect(weightsSorted()).toEqual(weightsAfter);
     expect(getState().vitals).toHaveLength(vitalsAfter);
+  });
+
+  test('reports existing kept values apart from repeated values in the same file', () => {
+    hydrate(emptyState());
+    setWeight('2026-11-30', 74);
+    saveVitals('2026-11-30', { restingHr: 61 });
+    openHealthImportSheet();
+    chooseFile(
+      [
+        'date,weight_kg,resting_hr',
+        '2026-11-30,73,60',
+        '2026-12-01,72,58',
+        '2026-12-01,71,59',
+      ].join('\n')
+    );
+    const text = statusText();
+    expect(text).toMatch(/1\s*date ready/);
+    expect(text).toMatch(/1\s*weigh-in/);
+    expect(text).toMatch(/1\s*vital value/);
+    expect(text).toContain('2 existing values were kept');
+    expect(text).toContain('2 repeated values were skipped');
+    expect(text).not.toContain('4 existing values');
   });
 
   test('shows a readable error for an invalid file and stays open', () => {

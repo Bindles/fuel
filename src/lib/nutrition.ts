@@ -302,7 +302,7 @@ export function estimatedMaintenance(
   const span = daysBetween(first.date, last.date);
   if (span < 7) return null;
   const intake = [...byDay.values()].reduce((sum, value) => sum + value, 0) / byDay.size;
-  const impliedDailyChange = (last.kg - first.kg) * 7700 / span;
+  const impliedDailyChange = ((last.kg - first.kg) * KCAL_PER_KG_FAT) / span;
   const estimate = intake - impliedDailyChange;
   if (!Number.isFinite(estimate) || estimate < 1000 || estimate > 6000) return null;
   return Math.round(estimate / 10) * 10;

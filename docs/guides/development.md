@@ -218,7 +218,7 @@ npm run build                         # includes the strict type check
 npm run bench
 ```
 
-The suite uses Bun's test runner and happy-dom. It currently has **569 tests across 50 files**.
+The suite uses Bun's test runner and happy-dom. It currently has **580 tests across 50 files**.
 Test files are grouped by behaviour, not by file:
 
 | File | Focus |
@@ -273,7 +273,7 @@ The current measured numbers are:
 
 | Item | Current |
 | --- | --- |
-| Startup JS | 203.85 KB (63.46 KB gzip) |
+| Startup JS | 203.91 KB (63.51 KB gzip) |
 | CSS | 76.30 KB (14.17 KB gzip) |
 | First-screen JS + CSS | 280.2 KB (77.6 KB gzip) |
 | Installed offline core | 693.9 KB |
@@ -536,8 +536,9 @@ The development host cannot verify every platform. These remain manual checks:
 - iOS Safari install and standalone launch,
 - the system print dialog and paper output,
 - an import through a real file picker from an externally edited file, including product
-  and health CSV files (parsing, preview and write logic are covered by tests, and
-  programmatic file selection was checked in Chromium),
+  and health CSV files (the import buttons were clicked in Chromium with programmatic file
+  selection and the seeded state was restored; the real OS picker with an external file
+  remains manual),
 - screen-reader traversal,
 - live deployment behaviour on a phone with a flaky connection.
 

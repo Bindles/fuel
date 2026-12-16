@@ -295,7 +295,8 @@ export function parseHealthCsv(
   text: string,
   options: { byteLength?: number; today?: string } = {}
 ): ParsedHealthCsv {
-  if (options.byteLength !== undefined && options.byteLength > MAX_HEALTH_FILE_BYTES) {
+  const bytes = options.byteLength ?? new TextEncoder().encode(text).byteLength;
+  if (bytes > MAX_HEALTH_FILE_BYTES) {
     throw new HealthImportError('too-large');
   }
   const clean = text.replace(/^\uFEFF/, '');
@@ -391,7 +392,6 @@ export function parseHealthCsv(
       ...(weightKg !== undefined ? { weightKg } : {}),
       ...(Object.keys(vitals).length ? { vitals } : {}),
     });
-    vitals = {};
   }
 
   return { rows, rejected };

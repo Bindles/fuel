@@ -109,6 +109,41 @@ describe('Open Food Facts mapping', () => {
     expect(product?.servingGrams).toBe(15);
   });
 
+  test('treats null, empty and whitespace nutriments as missing, not zero', () => {
+    const valid = parseOpenFoodFactsProduct(
+      nutella({
+        nutriments: {
+          'energy-kcal_100g': 500,
+          'proteins_100g': 10,
+          'carbohydrates_100g': 50,
+          'fat_100g': 15,
+          'fiber_100g': 0,
+          'sugars_100g': null,
+          'saturated-fat_100g': '  ',
+          'sodium_100g': '',
+          'salt_100g': null,
+        },
+      }),
+      CODE
+    );
+    expect(valid?.hasNutrition).toBe(true);
+    expect(valid?.per100g).toEqual({ kcal: 500, p: 10, c: 50, f: 15, fiber: 0 });
+
+    const missing = parseOpenFoodFactsProduct(
+      nutella({
+        nutriments: {
+          'energy-kcal_100g': 500,
+          'proteins_100g': 10,
+          'carbohydrates_100g': '  ',
+          'fat_100g': null,
+          'fiber_100g': '',
+        },
+      }),
+      CODE
+    );
+    expect(missing?.hasNutrition).toBe(false);
+  });
+
   test('parses a serving from the size text when there is no quantity', () => {
     const product = parseOpenFoodFactsProduct(
       nutella({ serving_quantity: undefined, serving_size: '1 pot (125 g)' }),
