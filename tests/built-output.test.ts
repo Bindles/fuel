@@ -37,17 +37,27 @@ describe.skipIf(!built)('production build parity', () => {
     expect(existsSync(new URL('icons/icon-512.png', dist))).toBe(true);
   });
 
-  test('the built production payload stays under the one-megabyte guard', () => {
-    let bytes = 0;
+  test('the installed core stays under one megabyte and the optional scanner under 500 KB', () => {
+    let core = 0;
+    let scanner = 0;
     const walk = (url: URL): void => {
       for (const entry of readdirSync(url, { withFileTypes: true })) {
         const child = new URL(entry.name, url);
-        if (entry.isDirectory()) walk(new URL(`${entry.name}/`, url));
-        else bytes += readFileSync(child).byteLength;
+        if (entry.isDirectory()) {
+          walk(new URL(`${entry.name}/`, url));
+          continue;
+        }
+        const bytes = readFileSync(child).byteLength;
+        if (child.pathname.includes('barcode-scanner')) scanner += bytes;
+        else core += bytes;
       }
     };
     walk(dist);
-    expect(bytes).toBeGreaterThan(0);
-    expect(bytes).toBeLessThan(1_000_000);
+    // The barcode decoder is optional and lazy, so it has its own ceiling
+    // instead of consuming the installed core's budget.
+    expect(core).toBeGreaterThan(0);
+    expect(core).toBeLessThan(1_000_000);
+    expect(scanner).toBeGreaterThan(0);
+    expect(scanner).toBeLessThan(500_000);
   });
 });

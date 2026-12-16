@@ -5,6 +5,326 @@ cache name is derived from the build, so every deploy gets its own cache without
 
 This changelog starts at 2.1.1; earlier tags are available in git history.
 
+## Unreleased — three-month roadmap wave
+
+The six cards and release gate in [`docs/roadmap.md`](docs/roadmap.md), all local-first.
+Planned meals gain an optional single-food reference; older recipe-only plans migrate and
+keep loading.
+
+### Added
+
+- **Local product and menu import.** **Settings → Data → Import products** reads a local CSV
+  or JSON file of packaged foods or menu items and adds them as custom foods. Values are per
+  serving and stored per 100 g, an optional barcode links the code for offline scanning,
+  rows are validated with a preview, and duplicate barcodes or matching custom foods are
+  skipped. Unknown optional fields stay unknown and explicit zeros stay real; a kJ energy
+  value is converted to kcal. Ready rows save and link barcodes in one store commit. The file
+  stays on the device.
+- **Wider micronutrient coverage.** The generated USDA extra-micronutrient map grows from
+  241 to **295 of 448** starter foods after 54 reviewed manual rows. The generator stays
+  deterministic and keeps its name, macro and fingerprint checks.
+- **Transparent micronutrient-density score.** The nutrient report shows a score out of 100
+  with its coverage and formula. Each of the ten extra vitamins and minerals is scaled to a
+  2,000 kcal day, capped at 100%, then averaged; missing nutrients are excluded and the score
+  needs at least 3 logged days and 3 nutrients with data.
+- **Adaptive target suggestion.** Progress compares the current calorie target with observed
+  maintenance plus the goal adjustment. When they differ by at least 150 kcal, it shows a
+  suggested calorie and macro target, respecting the existing intake floors and the 6,000
+  kcal ceiling. **Use suggested target** saves manual targets and leaves the profile alone.
+- **Plan any food.** Planned meals can hold a single food (`foodId`) as well as a recipe
+  (`recipeId`). The Plan picker has **Recipes** and **Foods** tabs; a planned food logs as a
+  normal snapshot and adds its serving grams to the shopping list. The **Foods** picker uses
+  the same typo- and synonym-tolerant search as Log food. Old plans still load.
+- **Health CSV import.** **Settings → Data → Import health CSV** reads a local CSV of weight
+  and vitals (weight kg/lb, body fat, resting heart rate, blood pressure, sleep, glucose and
+  ketones) with a preview. Existing weigh-ins are skipped, imported vitals fill only empty
+  fields on that date, bad or partial rows are rejected, and zero ketones stay real. Ready
+  rows apply in one commit.
+
+### Changed
+
+- The Settings Data card lists **Import products** and **Import health CSV** beside the
+  diary CSV import, and its copy describes all three imports.
+- CSV parsing for tracker, product and health imports now lives in `src/lib/csv.ts`, with
+  shared delimiter detection, RFC 4180 records and physical line numbers.
+- README, user guide, development guide, build story, parity page and roadmap now describe
+  the new features, measured sizes and updated coverage.
+- README data model, architecture map and test list include the new modules and test files.
+
+### Fixed
+
+- Imported product and custom-food values of zero for sugar, saturated fat, sodium or an
+  extra micronutrient are kept as real zeros instead of being dropped; blank fields still
+  stay unknown.
+- A kJ energy value in a product CSV or JSON file is converted to kcal instead of being
+  stored as if it were kcal.
+- Product and health CSV imports save all ready rows in one store commit and one repaint,
+  instead of one per row.
+- Tracker CSV imports keep explicit zero micronutrients.
+- The custom-food form no longer turns blank optional fields into zeros, and editing a food
+  shows its stored zeros.
+- Plan's **Foods** tab uses the shared typo- and synonym-tolerant search index.
+- The product import sheet now lists vitamin C in mg, and the health import's unused header
+  metadata was removed.
+
+### Verification
+
+- `bun test`: 569 pass, 0 fail, 8,239 assertions across 50 files.
+- `npx tsc --noEmit`: clean.
+- `npm run build`: clean; 332 modules transformed. Startup JS is 203.85 kB (63.46 kB gzip);
+  CSS is 76.30 kB (14.17 kB gzip); the progress chunk is 69.46 kB (20.85 kB gzip), settings
+  is 84.49 kB (24.22 kB gzip), plan is 12.29 kB (4.12 kB gzip), foods is 19.99 kB
+  (6.65 kB gzip), micro-targets is 8.27 kB (3.41 kB gzip) and scan is 6.88 kB (2.93 kB gzip).
+  Whole `dist` is 1,148,208 bytes (1,148.2 KB): installed core 693,858 bytes (693.9 KB) and
+  optional scanner 454,350 bytes (454.4 KB).
+- `bun run bench`: all checks pass.
+- Chromium browser check: product and health import previews rendered from local test files;
+  Plan's Foods tab added and removed Banana and updated the shopping list; the Nutrients
+  report showed the thin-data message and a 53 / 100 score on seeded 7-day data; Progress
+  showed a 2,470 kcal adaptive suggestion and its apply button. Imports were previewed only,
+  and the adaptive button was not applied in the browser. After the audit fixes, the import,
+  apply and custom-food form write paths were covered by Bun DOM tests, not re-clicked in a
+  real browser.
+
+## Unreleased — nutrient trend view
+
+A focused view over the existing nutrient report. No stored data shape changes.
+
+### Added
+
+- **Nutrient trend.** The Nutrients sheet now has **Report** and **Trend** tabs. Trend shows
+  one nutrient over **30 or 90 days** with its average, target or upper limit, and coverage.
+  The selector groups energy and macros, fats and sodium, and vitamins and minerals.
+- **Honest gaps.** The line joins only adjacent days that carry the nutrient. A missing day is
+  a gap, not zero; an explicit zero stays a real value. Points above a goal by more than 20%
+  (or above an upper limit) are amber.
+- **Coverage.** The summary shows days with a value out of the full window, logged days, and
+  entries that carried the nutrient. A nutrient with no values says so instead of drawing a
+  flat line.
+- **Direct entry.** **Trend** on the Progress Nutrients card opens the trend view. The
+  micronutrient target editor is available inside it and repaints the trend after saving.
+
+### Changed
+
+- The nutrient sheet subtitle and controls now cover both views; the report keeps its 7- or
+  30-day range.
+- The chart labels sit in the top margin so a data point cannot cover the target label.
+- Sugar and upper-limit nutrients explain their own target rules instead of showing macro
+  copy. Saving a custom target returns focus to the editor button, and replaced or closed
+  chart canvases stop being observed.
+
+### Verification
+
+- `bun test`: 499 pass, 0 fail, 2,736 assertions across 45 files.
+- `npx tsc --noEmit`: clean.
+- `npm run build`: clean; 326 modules transformed. Startup JS 196.86 kB (61.71 kB gzip);
+  CSS 76.30 kB (14.17 kB gzip); the progress chunk is 65.74 kB (19.67 kB gzip) and the
+  micro-target sheet is 7.32 kB (3.06 kB gzip).
+- Live Chromium check: opened Trend from Progress, switched 30/90 days and nutrients, saw the
+  target line, gaps and coverage text, and confirmed the missing-data message for a nutrient
+  with no values.
+
+## Unreleased — barcode label capture and lookup
+
+Barcode-to-label capture with an optional online prefill. The stored data shape does not
+change. This work is uncommitted and not deployed.
+
+### Added
+
+- **Barcode to label capture.** An unknown scan stops the camera and opens the custom-food
+  form with the barcode attached and marked **Linked on save**. Saving creates a normal local
+  food, links the code and opens the portion sheet, so the next scan is local.
+- **Optional Open Food Facts prefill.** The label form offers **Find it online**. Only the
+  barcode is sent, and only after the user asks. A complete match fills the name, serving and
+  label values for review. Nothing is saved until the user submits the form. A match with
+  incomplete nutrition fills only the name.
+- **Link a food.** The label form can still link the code to an existing food instead.
+- **Safe fallbacks.** No match, incomplete nutrition, offline, rate limit, server failure and
+  a closed form all leave the label form open or abort the request. No product is saved
+  automatically.
+- **Source and privacy copy.** The form says that online lookup is optional and sends only
+  the barcode, and the filled status links to the Open Food Facts source page.
+
+### Changed
+
+- The Content-Security-Policy allows data requests to `world.openfoodfacts.org` only. No
+  background API, analytics or remote script was added.
+- Scanner, privacy, parity and using guides now describe the online path and the local
+  fallback.
+
+### Verification
+
+- `bun test`: 486 pass, 0 fail, 2,644 assertions across 44 files.
+- `npx tsc --noEmit`: clean.
+- `npm run build`: clean; 326 modules transformed. Startup JS 195.41 kB (61.19 kB gzip);
+  the scan chunk is 6.88 kB (2.93 kB gzip) and the foods form is 19.94 kB (6.64 kB gzip).
+- Live Chromium check: an unknown barcode opened the label form with the code attached; a
+  real product filled the form, saved a local food and link, and the link was still in local
+  state after reload. A missing code left the form open for manual entry.
+
+## Unreleased — custom micronutrient targets
+
+A focused follow-up to the parity pass. Stored settings gain one optional target map; older
+exports, local diaries and mirrors migrate with an empty map and keep the reference values.
+
+### Added
+
+- **Custom micronutrient targets.** Settings offers an optional daily goal for each of the ten
+  extra vitamins and minerals. Blank fields use the existing age/sex reference, shown as a
+  placeholder and hint. **Use all reference values** clears the set. Values are validated,
+  rounded and bounded before they are stored.
+- The nutrient report labels a custom row **custom target** and uses that value for its
+  percentage, tone and top-source ranking. Its **Set micronutrient targets** button opens the
+  same editor and repaints the report after saving.
+
+### Changed
+
+- The report says how many of the ten vitamin and mineral targets are custom, and its footer
+  explains the custom-or-reference rule. Missing targets keep the previous reference-only
+  behaviour.
+- Clean mirrors from before this field are migrated instead of taking the warm-start fast
+  path, so a reload cannot adopt a state without `settings.microTargets`.
+
+### Verification
+
+- `bun test`: 463 pass, 0 fail, 2,504 assertions across 43 files.
+- `npx tsc --noEmit`: clean.
+- `npm run build`: clean; 325 modules transformed. Startup JS 193.08 kB (60.61 kB gzip); the
+  new micro-target sheet is a 6.41 kB lazy chunk.
+- `bun run bench`: all checks pass; the 30-day report on 15,000 entries takes 24.37 ms on the
+  final run, within this machine's usual spread.
+
+## Unreleased — backup and data safety
+
+A backup and data-safety pass. The stored data shape does not change; existing exports and
+local diaries remain compatible. This work is uncommitted and not deployed.
+
+### Added
+
+- **Verified automatic backups.** Fuel reads each file back after writing it and compares it
+  with the exact snapshot it wrote. Encrypted files are decrypted and compared. It shows
+  **Verified** with the time, size and entry count in Settings. A failed read-back uses the
+  Today warning instead of reporting success.
+- **Backup warning states.** Today warns when automatic backup fails, when the folder needs a
+  reconnect, when encrypted backups are locked, and when the last write is three or more days
+  old. The quiet notice has **Export JSON** and **Settings** links and replaces the 30-day
+  nudge while it is visible.
+- **Safety copies before destructive actions.** **Erase entries** and **Replace everything**
+  write a verified `fuel-YYYY-MM-DD-HHMMSS-before-erase.json` or
+  `fuel-YYYY-MM-DD-HHMMSS-before-replace.json` copy to the connected folder. The action stops
+  if that copy fails. Both confirmations offer a manual **Download copy**; Replace also shows
+  the local records it will delete.
+- **Restore from folder.** Settings lists the newest 10 `fuel-*.json` files with date and
+  size, shows the merge/replace preview, and restores without a separate file picker. An
+  encrypted file asks for its passphrase.
+- **Save backup on phones.** **Save backup** uses the phone share sheet where the Web Share
+  API supports files, and downloads otherwise. This is the backup path on iPhone Safari and
+  Firefox, which do not support `showDirectoryPicker`; Chrome Android 132+ does.
+- **Old-backup cleanup.** An opt-in, confirmed cleanup keeps the last 30 days, the newest
+  file from each older month, the newest file overall, and every before-erase or
+  before-replace safety copy. Settings shows the folder file count and size.
+- **Optional backup encryption.** A passphrase of at least 8 characters encrypts automatic
+  backups with PBKDF2-SHA256 and AES-GCM. The passphrase stays in memory for the visit only;
+  a reload locks the folder until **Unlock**. A lost passphrase means the encrypted files
+  cannot be read. Manual **Save backup** and **Export JSON** stay readable and plain.
+  Encrypted files can be imported or restored with the passphrase.
+
+### Changed
+
+- **Multi-tab safety.** Before writing, Fuel compares the folder file with the revision this
+  tab last saw and uses the Web Locks API where available. A file another tab writes after this
+  tab last checked is left in place; this tab stops with an error instead of overwriting it.
+  The last check survives a reload, including a reload that waits at the browser permission
+  prompt, so a write made while the tab waited is also left in place. A locked encrypted folder
+  keeps the same check when it unlocks. A reload with permission already granted adopts the
+  current file as the new base.
+- Automatic backup now reports a paused, locked or stale folder on Today, not only a failed
+  write.
+- Tests grew to 365 across 32 files (2,054 assertions) during this pass; the parity pass
+  below brings the full suite to 446 across 40 files.
+- The production build adds a 17.90 kB (6.39 kB gzip) backup chunk; the Settings chunk is
+  58.29 kB (16.73 kB gzip) before the parity pass.
+
+## Unreleased — Cronometer and MyFitnessPal parity
+
+A feature pass against Cronometer and MyFitnessPal. The stored data shape gains only optional
+fields, so existing exports and local diaries remain compatible. The version is unchanged and
+nothing is committed or deployed.
+
+### Added
+
+- **Micronutrient report.** Calcium, iron, potassium, magnesium, zinc, vitamins A, C, D and
+  B12, and folate are stored per 100 g where a defensible USDA FoodData Central SR Legacy row
+  exists. The report covers 7 or 30 days, averages only days that carry each nutrient, shows
+  the reference intake and coverage, ranks top sources, and states that 241 of 448 starter
+  foods carry the ten extra values. Unknown stays unknown, never zero.
+- **Custom food label values.** The custom food form accepts the ten extra nutrients per
+  serving and converts them to per 100 g, beside the existing sugar, saturated fat and sodium
+  fields.
+- **Goal presets.** Settings offers maintain, cut 15%, lean bulk 10%, high protein and custom
+  targets. Each shows its calorie and macro effect before it is applied; manual fields remain
+  editable.
+- **Multi-day logging.** The portion sheet can log one food into today and the next six days
+  in one action. Each day gets its own entry snapshot; the action is undoable.
+- **Progress photos.** A local-only photo gallery in Progress stores downscaled JPEGs in
+  IndexedDB with a date and note. A photo opens at full size. Photos are not uploaded, not in
+  JSON and not in automatic folder backups; clearing site data deletes them.
+- **Logging streaks.** Progress shows the current streak, the best streak and the number of
+  logged days in the last 70. Today is a grace day until midnight, and a day counts with at
+  least one entry.
+- **Blood glucose and ketones.** The vitals sheet and Progress now accept glucose (mg/dL) and
+  ketones (mmol/L) beside body fat, resting heart rate, blood pressure and sleep. They are
+  manual values, not a meter or wearable connection.
+- **CSV coverage.** The journal has 13 extra nutrient columns, and the tracker import maps
+  the same ten nutrient headers from MyFitnessPal, Cronometer or a generic export.
+
+### Changed
+
+- Recipes publish an extra nutrient only when every ingredient carries it. One unknown
+  ingredient leaves that nutrient unknown instead of producing a low total that looks
+  complete.
+- Progress adds a full nutrient report, a streak card and a photo entry point. Settings adds
+  the goal preset picker.
+- The nutrient sheet states its real coverage in the UI, and the README, user guide, build
+  story, development guide and new [parity page](docs/parity.md) describe the same numbers.
+- A generator, `scripts/build-micronutrients.ts`, rebuilds the map from USDA SR Legacy. It
+  blocks known-bad rows, uses a hand-picked row for ambiguous sources, and prints
+  lower-confidence rows for review.
+- Micronutrient matches grew from 139 to 241 of 448 after two reviewed expansions. The 178
+  lower-confidence rows were checked; salt-only differences and close recipe variation are
+  accepted only where the remaining fingerprint agrees. This pass adds 22 explicit rows for
+  common produce, fish, dairy, nuts, breads and composites, each tied to an exact source row.
+- Total sugars are shown without a daily reference. The common 50 g figure is for added
+  sugar, which Fuel does not track separately, so the report does not call total sugar a
+  limit.
+- A male cut preset cannot go below the app's 1,500 kcal floor. Small profiles show the
+  floor in the preset detail instead of silently applying a lower target.
+- Ketones may be saved as 0.0 mmol/L, including a typed `0.0` in the form. Glucose and the
+  other vitals still treat zero as unknown.
+- Custom targets now set calories, protein, carbs, fat and fibre together. Typed numbers stay
+  in place while another preset is compared, a blank field is rejected instead of becoming zero,
+  and intentional custom targets do not preselect Maintain. A shared validator rejects
+  out-of-range values before they reach the diary.
+- The nutrient report builds in one pass. Top sources now add every serving of a food and rank
+  only vitamins and minerals, never energy or macros. The vitamin D reference is 15 µg through
+  age 70 and 20 µg from age 71. `bun run bench` measures 15,000 synthetic entries over 30 days
+  at 15–19 ms per report on this machine.
+- Progress photos use constant-time card lookup and show the count and total size. Any photo
+  opens at full size in a nested sheet. Streak cells have a legend and a CSS-only layout;
+  multi-day logging has a one-tap reset.
+- The micronutrient generator fails when a blocked food id disappears, instead of leaving a
+  stale block silently in place.
+
+### Verification
+
+- `bun test`: 446 pass, 0 fail, 2,445 assertions across 40 files.
+- `npx tsc --noEmit`: clean.
+- `npm run build`: clean; 324 modules transformed. Startup JS 192.49 kB (60.43 kB gzip),
+  CSS 75.95 kB (14.11 kB gzip), Progress 62.43 kB, Settings 66.56 kB, food sheet 42.33 kB.
+- `bun run bench`: all checks pass; 30-day report on 15,000 synthetic entries, 18.37 ms.
+- Real-device checks remain **UNVERIFIED**: folder picker, iPhone share sheet, two-tab backup
+  conflict, camera scan, photo capture and reload persistence.
+
 ## 2.3.0 — 2026-12-11
 
 A training-control and data-safety release. The stored data shape does not change; existing

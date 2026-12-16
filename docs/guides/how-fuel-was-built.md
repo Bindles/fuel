@@ -39,7 +39,7 @@ mechanism for the first visit, not a dependency for the daily loop.
 These were explicit boundaries, not missing features:
 
 - no account or cloud sync,
-- no branded product catalog,
+- no hosted branded product catalog,
 - no native wrapper or store listing,
 - no AI or generated advice,
 - no social feed, streaks-as-guilt or engagement mechanics.
@@ -119,8 +119,11 @@ screen had to agree with that one number.
 ### Phase 3 — the food table and search
 
 A tracker is only as good as its food entry. The starter table is 448 curated whole foods at
-per-100 g values, with household portions and partial USDA micronutrients. It is deliberately
-not branded: a branded catalog is a network product database with a different privacy story.
+per-100 g values, with household portions and partial USDA micronutrients. It stays generic.
+An unknown scan opens the custom-food label form with the barcode attached. Saving links the
+code locally. The form also offers an optional, user-started Open Food Facts prefill for
+branded products; only the barcode leaves the device, and the local link is saved only when
+the user submits the form.
 
 Search needed to feel instant on a phone. The solution is a prepared index with two-character
 pair buckets. A query scans the few dozen rows sharing its letter pairs instead of all 448
@@ -135,9 +138,10 @@ are derived on read, so a recipe log always follows its ingredients. A plate is 
 choice: it stores the nutrition snapshot it had when saved. Both choices protect history, but
 they solve different problems.
 
-Planning is recipe-first because a shopping list can only be exact when the planned meal has
-known ingredients. The plan stores a recipe and a serving count; the shopping list aggregates
-and scales every ingredient in the week; logging a planned day appends the meals to Today.
+Planning started recipe-first because a shopping list can be exact when the planned meal has
+known ingredients. It now stores an optional single food as well: a planned recipe feeds the
+shopping list ingredient by ingredient, and a planned food adds its serving grams. Older
+recipe-only plans keep loading, and logging a planned day appends both kinds to Today.
 
 ### Phase 5 — training
 
@@ -212,7 +216,7 @@ There is no component runtime to download and no hydration step.
 
 Today stays eager. Plan, Train, Progress, Settings and every sheet are dynamic imports,
 warmed on pointer/focus intent and cached after first use. This cut startup JavaScript from
-315 KB to 165.3 KB. The first screen also got 37% fewer raw bytes.
+315 KB to 193.1 KB. The first screen also got 30% fewer raw bytes.
 
 The split was not free: the total build grew slightly from chunk overhead, and the installed
 core did not halve. The README says that plainly because the honest result is more useful than
@@ -273,6 +277,77 @@ sends an `Origin` header; without ignoring it, an offline route would miss its o
 chunk. That bug only appears offline, which is why the offline checks are part of the release
 routine rather than an afterthought.
 
+### Phase 8 — the parity pass
+
+Cronometer and MyFitnessPal set the expectation for the daily loop. Closing that gap without a
+server meant choosing features that are arithmetic or local data, not API calls:
+
+- a 7- or 30-day nutrient report over the existing diary,
+- a 30- or 90-day single-nutrient trend with coverage,
+- goal presets and multi-day logging,
+- progress photos in IndexedDB,
+- logging streaks,
+- blood glucose and ketone check-ins.
+
+The hard part was micronutrients. The starter table already had sodium, sugars and saturated
+fat for 337 foods, but vitamins and minerals need a real reference row per food. The build
+script downloads USDA FoodData Central SR Legacy, matches a food when its name and
+calories/macros agree with one row, uses the existing micros as a fingerprint, and writes a
+small generated map. Common foods and composites that need a hand-picked row use an explicit
+source ID and description. The first pass produced 139 defensible matches out of 448. Two reviewed
+expansions brought that to 241, accepting salt-only differences and close recipe variation only
+where the rest of the row agrees. The rest stay unknown on purpose. A match
+that is obviously a different food (plain apple juice borrowing a fortified baby-food row) is
+blocked by id and never published.
+
+The UI states that coverage in the report. A nutrient that no logged food carried is skipped,
+not averaged as zero, and a recipe publishes a nutrient only when every ingredient has it.
+That is the same fail-closed rule the coach uses, applied to numbers instead of suggestions.
+
+The same sheet also shows one nutrient over 30 or 90 days. The chart joins only adjacent days
+with a value, so a gap stays a gap; the summary states coverage against the full window and
+how many entries carried the nutrient. A target line and amber points above it make the
+comparison visible without turning missing data into zero.
+
+Progress photos are the one place where the local-first rule needed a new store. IndexedDB
+holds downscaled JPEGs; the JSON backup deliberately does not, because a photo is personal
+data and should not be copied into a folder by default. The sheet says so before the first
+upload.
+
+### Phase 9 — the three-month roadmap wave
+
+The next three months were planned as six cards and one release gate in
+[roadmap.md](../roadmap.md), and all six cards landed together in one pass:
+
+- **Local product and menu import.** A pure CSV/JSON parser turns per-serving packaged foods
+  or menu items into custom-food inputs at per-100 g values. It validates the GTIN check digit
+  on optional barcodes, skips duplicates and never overwrites starter foods.
+- **Wider micronutrient coverage.** Fifty-four reviewed USDA SR Legacy rows raised the extra
+  micronutrient map from 241 to **295 of 448** foods. A missing row still stays unknown.
+- **Transparent nutrient-density score.** The report scales the ten extra vitamins and
+  minerals to a 2,000 kcal day, caps each at 100%, averages them and requires at least three
+  logged days and three nutrients with data. The formula stays on screen beside the score.
+- **Adaptive target suggestion.** Observed maintenance plus the goal adjustment gives a
+  suggested target. Progress shows it only when it differs from the current target by at
+  least 150 kcal, respects the existing floors, and saves nothing until the user applies it.
+- **Plan any food.** A planned meal can now hold a food as well as a recipe. Old recipe-only
+  plans migrate, a planned food logs as a snapshot and adds its serving grams to the shopping
+  list.
+- **Health CSV import.** A local health CSV adds weigh-ins and fills empty vital fields. An
+  existing weigh-in is skipped, existing vitals win, bad rows are rejected and zero ketones
+  stay real. Nothing is uploaded and no wearable connection was added.
+
+The wave kept the same boundary as the rest of the app: both imports are file reads on the
+device, the target suggestion is arithmetic, and the density score fails closed on thin or
+missing data.
+
+An independent audit of the integrated wave then found a handful of edges worth fixing:
+explicit zero label values were dropped, product and health imports committed once per row,
+the three import paths had drifted CSV parsers (product kJ was stored as kcal), and Plan's
+food tab bypassed the shared typo-tolerant search. The fixes share one CSV helper, preserve
+explicit zeros while keeping blanks unknown, batch each import into one store commit, and
+use the existing search index for planned foods.
+
 ---
 
 ## The food coach, in more detail
@@ -302,13 +377,13 @@ means it.
 
 ### What improved
 
-- Startup JavaScript: **315 KB → 165.3 KB** (92 KB → 53.1 KB gzip).
-- First-screen JS + CSS: **381 KB → 239.3 KB** (105 KB → 66.8 KB gzip).
+- Startup JavaScript: **315 KB → 193.1 KB** (92 KB → 60.6 KB gzip).
+- First-screen JS + CSS: **381 KB → 269.0 KB** (105 KB → 74.7 KB gzip).
 - Search: **0.008 ms** on 448 foods, **0.12 ms** on a synthetic 10,000-food index.
 - Recipe nutrition: **0.0002 ms** for three ingredients.
-- Installed offline core: **496.8 KB** (23 files), including every core screen.
-- Whole production build: **988.5 KB**.
-- CSS: **74.0 KB** before compression, **13.7 KB** gzip.
+- Installed offline core: **643.7 KB**, including every core screen.
+- Whole production build: **1,098.0 KB**.
+- CSS: **75.8 KB** before compression, **14.1 KB** gzip.
 
 The barcode decoder is 454 KB (117 KB gzip) and stays out of the install until the first
 camera scan. That is why the installed core is smaller than the whole build, and why the
@@ -381,22 +456,50 @@ timing.
 
 ## Testing and release
 
-The test suite is **321 tests / 1,845 assertions** across 28 files, using Bun's test runner
+### A backup you can prove
+
+The backup path does not trust `close()`. It reads the file back and compares it with the
+exact snapshot it wrote; an encrypted file is decrypted and compared with the same text. Only
+then does it record a verified write. A failed check uses the same error state the UI already
+shows. Before Erase or Replace, a dated safety copy is written and verified first; if it
+fails, the action stops. Encryption is opt-in: PBKDF2-SHA256 derives a key from a passphrase
+held only in memory, AES-GCM encrypts the file, and the envelope still names itself a Fuel
+backup. The passphrase is never stored, so a reload locks the folder until it is entered
+again. A tab also keeps the folder revision it last saw in its own tab storage, so the check
+survives a reload, including one that waits at the browser permission prompt. A file another
+tab writes after this tab last checked is left in place and reported instead of overwritten.
+The pure helpers, exact read-back, stale-tab, reloaded-tab, permission-prompt reconnect,
+encrypted unlock, later-write conflict, encryption round trip and warning states have unit
+tests. The real folder picker, iPhone share sheet, Firefox download, progress-photo capture and a
+two-tab run are **UNVERIFIED**; their steps are in the
+[real-device check plan](development.md#real-device-checks). The encrypted-folder reload also
+still needs a real browser check.
+
+The test suite is **569 tests / 8,239 assertions** across 50 files, using Bun's test runner
 and happy-dom. It covers:
 
 - date arithmetic and local-time keys,
 - targets, macros, units and trends,
+- goal presets, 7/30-day nutrient reports, 30/90-day nutrient trends, reference intakes,
+  custom micronutrient targets, extra-micro scaling and recipe fail-closed sums,
+- micronutrient-density formula and its data gate, adaptive target suggestion and apply rules,
+  product and menu CSV/JSON import with unit, kJ and per-serving conversion, explicit zeros,
+  duplicate barcodes and one-commit batch writes, single-food plans, typo search and migration,
+  health CSV parsing, ranges, existing-data merge rules and batch writes, custom-food form
+  blank versus explicit-zero fields,
+- multi-day date windows, streak grace days and best runs, photo guards and glucose/ketone formatting,
 - search ranking, typo and synonym recall,
 - recipe maths and portion scaling,
 - snapshots, merge import and backup validation,
 - water, fasting, notes, vitals and measurements,
 - copy/repeat/duplicate and undo,
-- barcode validation and scanner failure paths,
+- barcode validation, scan-to-label capture, scanner failure paths and optional Open Food Facts prefill,
 - plan/shopping-list maths and dangling plans,
 - strength volume, personal bests and rest maths,
 - routines, plate rounding, warm-up ramps, routine check-ins and weekly sets by muscle,
 - in-place edits of saved workouts and routines,
-- automatic backup files, folder failures and portable export parity,
+- automatic backup files, folder failures, exact read-back, stale-tab conflicts, safety copies, folder restore and cleanup deletion,
+- backup folder listing, cleanup plans, newer-file protection, encryption failures and wrong passphrases,
 - equipment-aware strength loads and per-exercise lift history,
 - tracker CSV parsing and idempotent re-import,
 - coach coverage, safety, fail-closed rules and weekly review,
@@ -424,12 +527,17 @@ These are deliberate next steps, not missing pieces that were forgotten:
 1. **An optional sync layer with the same local-first guarantees.** End-to-end encrypted,
    exportable, and off by default. It would need a real key-management story, not just a
    database table.
-2. **A larger local food index.** The search already handles 10,000 foods in 0.12 ms, but a
+2. **Wider micronutrient coverage.** 153 of 448 foods still have no extra values. More
+   reviewed USDA matches, especially composites, are the largest honest gap against
+   Cronometer. The generator and the [parity page](../parity.md) make the gap visible.
+3. **Recipe import from a local file.** A web recipe fetch would break the no-network default;
+   a user-chosen local file is the compatible next step.
+4. **A larger local food index.** The search already handles 10,000 foods in 0.12 ms, but a
    million-row table would want a real trigram/trie index and a paged UI.
-3. **A native wrapper.** Tauri 2 or Capacitor could ship the same build with a better install
+5. **A native wrapper.** Tauri 2 or Capacitor could ship the same build with a better install
    story and camera permissions, without changing the data model.
-4. **More verified platforms.** Live camera detection, the real ZXing decoder, iOS install and
-   screen-reader traversal remain unverified in the development host.
+6. **More verified platforms.** Live camera detection, the real ZXing decoder, iOS install,
+   photo capture and screen-reader traversal remain unverified in the development host.
 
 None of those require changing the core promise. That is the test of the architecture: the
 next feature should be additive, not a reason to move the diary to a server.

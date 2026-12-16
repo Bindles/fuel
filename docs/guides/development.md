@@ -36,6 +36,7 @@ Open <http://127.0.0.1:5173>. The dev server is deliberately bound to loopback.
 | `npm run build` | `tsc --noEmit` then a production build into `dist/` |
 | `npm run preview` | Serve the production `dist/` locally |
 | `npm test` | Bun test suite |
+| `bun scripts/build-micronutrients.ts` | Rebuild the USDA extra-micronutrient map |
 | `npm run bench` | Search/target/recipe benchmark with assertions |
 | `npm run icons` | Regenerate the PWA PNG icons from code |
 
@@ -58,17 +59,32 @@ src/ui/dom.ts               icons, toasts, modal sheet, confirm dialog
 src/ui/charts.ts            canvas charts
 src/lib/store.ts            state, selectors, mutations, demo data, coach persistence
 src/lib/db.ts               IndexedDB + localStorage mirror
-src/lib/nutrition.ts        BMR/TDEE, macro targets, MET burn (pure)
+src/lib/auto-backup.ts      folder backup schedule, verified writes, safety copies, encryption state
+src/lib/backup-folder.ts    File System Access names, read/write/verify, listing and cleanup
+src/lib/backup-crypto.ts    PBKDF2-SHA256 + AES-GCM backup envelope
+src/lib/backup-health.ts    pure Today warning selector
+src/lib/nutrition.ts        BMR/TDEE, macro targets, extra micros, MET burn (pure)
+src/lib/nutrients.ts        7/30-day report, density score, 30/90-day trend and references (pure)
+src/lib/adaptive-target.ts  maintenance-based target suggestion (pure)
+src/lib/product-import.ts   product/menu CSV and JSON import, per-serving conversion (pure)
+src/lib/health-import.ts    health CSV parsing, validation and merge plan (pure)
+src/lib/csv.ts              shared CSV parsing for tracker, product and health imports (pure)
+src/lib/goal-presets.ts     maintain/cut/bulk/high-protein target presets (pure)
+src/lib/streaks.ts          current, best and monthly logging streaks (pure)
+src/lib/multi-day.ts        next-seven-days window and multi-select helpers (pure)
+src/lib/vital-format.ts     labels, units and formatting for all seven vitals
 src/lib/recipes.ts          ingredient maths and per-serving Food derivation (pure)
 src/lib/search.ts           pair index, scoring, widening, edits, synonyms (pure)
 src/lib/coach/*.ts          restrictions, safety, What fits, weekly review (pure)
 src/data/foods.ts           448 curated foods and household portions
+src/data/micronutrients.ts  generated USDA extra micros for 295 foods
 src/data/activities.ts      MET table
 src/data/exercises.ts       strength library, volume and PRs (pure)
 src/views/*.ts              Today (eager), Plan, Train, Progress, Settings (lazy)
 src/ui/sheets/*.ts          food, recipe, activity, strength, weight, notes, onboarding…
 tests/*.test.ts             unit, integration and built-output tests
 scripts/bench.ts            benchmark and assertions
+scripts/build-micronutrients.ts USDA SR Legacy matcher and generated map
 scripts/sw-version.mjs      build-derived service-worker cache name
 scripts/make-icons.mjs      dependency-free PNG icon generator
 ```
@@ -106,6 +122,15 @@ where possible:
 `src/lib/db.ts` writes to IndexedDB and mirrors to `localStorage`. The mirror is read
 synchronously at boot; IndexedDB wins only when its `savedAt` is newer. Do not add a second
 storage path without a migration story.
+
+### Backup and encryption
+
+`src/lib/auto-backup.ts` owns the folder schedule, verified writes, safety copies, restore,
+cleanup and encryption state. `src/lib/backup-folder.ts` owns the File System Access helpers
+and has no scheduling; keep it that way. `src/lib/backup-crypto.ts` owns the
+PBKDF2-SHA256 + AES-GCM envelope. `src/lib/backup-health.ts` is the pure warning selector
+for Today. The folder handle is stored in IndexedDB under `backup-folder`; the encryption
+passphrase is never written to IndexedDB or `localStorage`.
 
 ### Sheets
 
@@ -193,8 +218,8 @@ npm run build                         # includes the strict type check
 npm run bench
 ```
 
-The suite uses Bun's test runner and happy-dom. Test files are grouped by behaviour, not by
-file:
+The suite uses Bun's test runner and happy-dom. It currently has **569 tests across 50 files**.
+Test files are grouped by behaviour, not by file:
 
 | File | Focus |
 | --- | --- |
@@ -206,14 +231,25 @@ file:
 | `mirror.test.ts` | clean mirror fast path, migration, upgrade |
 | `actions.test.ts` | lazy sheets, one-dialog guard, onboarding race |
 | `routes.test.ts` | tab validation and no-op preloads |
-| `scan.test.ts` | barcode validation, scanner fallback, media mocks |
+| `scan.test.ts` | scan-to-label capture, barcode linking, online prefill, scanner fallback and media mocks |
+| `product-lookup.test.ts` | Open Food Facts mapping, serving maths, request errors |
 | `backup-import.test.ts` | wrapped/bare files, malformed data, size ceiling |
+| `backup-folder.test.ts` | names, verification, listing, cleanup plan, filename-date fallback, newer check, lock |
+| `backup-crypto.test.ts` | encryption round trip, wrong passphrase, tamper, envelope |
+| `backup-health.test.ts` | failed, paused, stale and locked warning selection |
+| `auto-backup.test.ts` | dated names, exact read-back, aborts, encryption failure, stale-tab conflict, safety copies, folder restore, cleanup deletion |
+| `today-backup-warning.test.ts` | warning kinds, nudge suppression, links |
 | `service-worker.test.ts` | built-output shell, cache version, offline list |
 | `built-output.test.ts` | built assets and service worker |
 | `sites-worker.test.ts` | security headers and 404 behaviour |
 | `sw-version.test.ts` | cache-name derivation |
 | `shipped.test.ts` | shipped source/version consistency |
 | `production-assets.test.ts` | manifest, icons and inline-script policy |
+| `product-import.test.ts` | product/menu CSV and JSON, per-serving conversion, kJ, explicit zeros, validation, duplicates, barcode links, one-commit save |
+| `plan-any-food.test.ts` | single-food plans, migration, logging, shopping list, missing foods, typo search |
+| `adaptive-target.test.ts` | thresholds, floors, goal directions, apply-to-manual-targets |
+| `health-import.test.ts` | health CSV columns, units, ranges, existing data, preview plan, one-commit save |
+| `food-form.test.ts` | custom-food form blank versus explicit-zero fields and edit round-trip |
 
 ### What to test
 
@@ -237,11 +273,11 @@ The current measured numbers are:
 
 | Item | Current |
 | --- | --- |
-| Startup JS | 165.3 KB (53.1 KB gzip) |
-| CSS | 74.0 KB (13.7 KB gzip) |
-| First-screen JS + CSS | 239.3 KB (66.8 KB gzip) |
-| Installed offline core | 496.8 KB (23 files) |
-| Whole build | 988.5 KB |
+| Startup JS | 203.85 KB (63.46 KB gzip) |
+| CSS | 76.30 KB (14.17 KB gzip) |
+| First-screen JS + CSS | 280.2 KB (77.6 KB gzip) |
+| Installed offline core | 693.9 KB |
+| Whole build | 1,148.2 KB |
 | Lazy barcode decoder | 454 KB (117 KB gzip), not installed |
 
 Treat these as a budget, not a target to fill. A change that adds a dependency to the eager
@@ -307,9 +343,12 @@ Run this before publishing a build:
 8. **Update** — with two tabs open, confirm the update waits for the last tab and that the
    Reload button does not strand the other tab.
 9. **Data** — export JSON, import it into a clean profile, merge a second file and confirm no
-   duplicate ids. Exercise a malformed file and confirm refusal.
-10. **Camera fallback** — type a barcode, link it to a food, scan it again. Live camera is a
-    manual check on a real device.
+   duplicate ids. Exercise a malformed file and confirm refusal. Preview a small product CSV
+   and health CSV in **Settings → Data**, confirm the counts, and import; confirm duplicate
+   or existing rows are kept.
+10. **Camera fallback** — type a barcode, link it to a food, scan it again. Try an unknown
+    code: the label form must open with the barcode attached. Check **Find it online**, **Link
+    a food** and that saving links the code. Live camera is a manual check on a real device.
 11. **Screenshots** — capture the changed screens in both themes. A visual change is not
     verified by a type check.
 12. **Deploy** — preview first, verify the built asset names, headers and a missing-asset 404,
@@ -317,6 +356,112 @@ Run this before publishing a build:
 
 Do not mark a release verified from a successful upload alone. Open the deployed app in a
 browser and check that it renders, the console is clean and the data paths still work.
+
+## Real-device checks
+
+These checks cover browser APIs that a desktop mock cannot prove. Run them on a preview build
+of this working tree or a local production build (`npm run build`, then serve `dist/`). Do
+not use the live v2.3.0 site; it predates the backup and parity passes. Record the date, device and OS next
+to each result. Until a run is recorded, the result is **UNVERIFIED**.
+
+| Check | Device and browser | Tester / date | Result |
+| --- | --- | --- | --- |
+| Folder picker | Chrome Android 132+ or desktop Chromium | — | **UNVERIFIED** |
+| iPhone share sheet | iPhone Safari, current iOS | — | **UNVERIFIED** |
+| Firefox download | Desktop Firefox, current release | — | **UNVERIFIED** |
+| Two tabs | Desktop Chromium, two tabs of one build | — | **UNVERIFIED** |
+| Progress photos | Desktop Chromium and iPhone Safari | — | **UNVERIFIED** |
+
+### Folder picker
+
+1. Open **Settings → Data** and choose **Choose backup folder**.
+2. Pick an empty local folder and allow write access.
+3. Log one food. Wait for the card to say **Verified**. Confirm the folder contains
+   `fuel-YYYY-MM-DD.json`.
+4. Reload the app. Reconnect the folder if the browser asks. Choose **Back up now** and
+   confirm the file is replaced and still verifies.
+5. Choose **Restore from folder**. Confirm the file is listed and the preview shows the entry.
+
+**Pass:** the picker opens, the card verifies the file, the file exists in the folder, a reload
+can reconnect, **Back up now** replaces it, and restore lists it.
+
+**Fail:** the picker does not open, write access is denied, the file is missing, a reload cannot
+reconnect, the card does not verify, or restore does not list the file. Record the browser
+version and the exact step.
+
+Result: **UNVERIFIED** — no real folder-picker run recorded.
+
+### Progress photos
+
+1. Open **Progress → Open photos**. Add a JPEG, PNG and WebP at different sizes; a photo
+   larger than 15 MB must be refused with a readable message.
+2. Confirm the stored image is downscaled to at most 1200 px on its long edge.
+3. Reload the app. Confirm the photos are still there and that the dates and notes survived.
+4. Delete one photo and confirm the browser prompt; confirm it is gone after a reload.
+5. Export JSON. Confirm the file contains no photo data and that restoring the JSON does not
+   remove the local photos.
+6. In a private window or with IndexedDB blocked, confirm the sheet shows the unavailable
+   message instead of failing silently.
+
+**Pass:** each supported type is stored, reloaded, deleted and excluded from JSON, and the
+blocked case is explained.
+
+**Fail:** a photo is uploaded, lost on reload, included in JSON, or the sheet fails without a
+message. Record the browser and the step.
+
+Result: **UNVERIFIED** — no real browser photo run recorded.
+
+### Two tabs
+
+1. Connect a backup folder in the first tab and log one food. Wait for **Verified**.
+2. Open a second tab of the same build. Log a different food there and wait for **Verified**.
+3. Log one food in the first tab. It must stop with **Another tab changed the backup file
+   after this tab last checked**. The file must still contain the second tab's entry.
+4. In the second tab, log one food and wait for **Verified**.
+5. In the browser settings, remove this site's folder permission (Chrome:
+   `chrome://settings/content/filesystem`). Reload the first tab, then reconnect. It must stop
+   again with the same message, and the file must not change.
+6. Reload the first tab again. Access is now granted, so choose **Back up now**. Confirm it
+   verifies and replaces the file with this tab's data.
+
+**Pass:** no write replaces the other tab's file until this tab reloads with access, and that
+reload writes again.
+
+**Fail:** a write replaces the other tab's file, or the card reports success when the file did
+not change. Record the browser version and the step.
+
+Result: **UNVERIFIED** — no real two-tab run recorded.
+
+### iPhone share sheet
+
+1. Open **Settings → Data** on iPhone Safari and tap **Save backup**.
+2. Confirm the iOS share sheet opens with a JSON file.
+3. Save it to **Files**. Open that file through **Import backup** and confirm the food entries
+   and settings arrive.
+
+**Pass:** the share sheet opens with a JSON file, the file saves to Files, and Import backup
+reads it.
+
+**Fallback:** if this iOS Safari reports that file sharing is not supported, the download is
+the intended path. Save and import that file, and record “fallback” rather than a failure.
+
+**Fail:** the button does nothing, the file is missing or unreadable, or the share sheet opens
+without a file on a version that supports file sharing. Record the iOS version.
+
+Result: **UNVERIFIED** — no real iPhone run recorded.
+
+### Firefox download
+
+1. Open **Settings → Data** in desktop Firefox and choose **Save backup**.
+2. Confirm `fuel-YYYY-MM-DD.json` downloads.
+3. Import that file through **Import backup** and confirm the food entries and settings arrive.
+
+**Pass:** the JSON downloads and Import backup reads it.
+
+**Fail:** no download starts, the file opens in a tab instead of downloading, or Import backup
+rejects it. Record the Firefox version.
+
+Result: **UNVERIFIED** — no real Firefox run recorded.
 
 ---
 
@@ -373,8 +518,9 @@ the browser print dialog is the PDF path. Test with a real print preview when ch
   `src/ui/sheets/`, not in a view's render function.
 - Use the existing tokens and components before adding a new visual primitive.
 - Comments should explain a decision or a trap, not restate the code.
-- No network calls in the app path. If a feature needs one, it needs a design discussion
-  about privacy, offline behaviour and the local-first promise first.
+- No background network calls in the app path. A network feature must be user-started,
+  disclose what leaves the device, fail offline with a local fallback, and be covered by the
+  CSP and tests. The Open Food Facts lookup is the current example.
 
 ---
 
@@ -382,11 +528,16 @@ the browser print dialog is the PDF path. Test with a real print preview when ch
 
 The development host cannot verify every platform. These remain manual checks:
 
+- the real-device folder picker, iPhone share sheet, Firefox download and two-tab run — see
+  [Real-device checks](#real-device-checks),
 - live camera detection and the real ZXing decoder,
 - torch and photo decoding,
+- progress photo capture, downscale, reload and local-only backup exclusion,
 - iOS Safari install and standalone launch,
 - the system print dialog and paper output,
-- an import through a real file picker from an externally edited file,
+- an import through a real file picker from an externally edited file, including product
+  and health CSV files (parsing, preview and write logic are covered by tests, and
+  programmatic file selection was checked in Chromium),
 - screen-reader traversal,
 - live deployment behaviour on a phone with a flaky connection.
 

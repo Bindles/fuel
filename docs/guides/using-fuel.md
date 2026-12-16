@@ -180,31 +180,65 @@ switch between:
 The calories and macros scale linearly. The sheet remembers the last portion you used for
 that food, so the next log is faster. You can always type an exact gram weight.
 
+### Logging to several days
+
+The portion sheet has a **Log to** row: today plus the next six days. Select one or more
+chips and the button becomes **Log to 3 days**. Each selected day gets its own entry snapshot,
+so a later edit does not rewrite the others. **Reset** returns the choice to one day. The action
+is undoable. Future days count in the diary and budgets, which is useful for planned meals.
+
 ### Custom foods
 
 Use **New custom food** when a label does not match the starter table. Enter per-serving or
 per-100 g values; Fuel converts between them and keeps the result on the device. Custom foods
 appear in search, can be used in recipes and plates, and are included in JSON backups.
 
-The custom-food editor can also store sodium, total sugars and saturated fat when the label
-has them. Unknown values stay unknown; they are never treated as zero.
+The custom-food editor can also store sodium, total sugars, saturated fat and ten label
+nutrients: calcium, iron, potassium, magnesium, zinc, vitamins A, C, D and B12, and folate.
+Values are entered per serving and converted to per 100 g. A blank field stays unknown; a
+typed 0 is kept as a real zero.
+
+To add several packaged foods or menu items at once, use **Settings → Data → Import
+products**. It reads a local CSV or JSON file (up to 500 rows and 2 MB). Required columns are
+`name`, `kcal`, `protein`, `carbs` and `fat`; optional columns are `brand`, `barcode`,
+`serving_grams` (default 100), `serving_label`, `fiber` (default 0), `sugar`, `sat_fat`,
+`sodium` and the ten extra micronutrients. Values are per serving and are saved per 100 g;
+weights are in g; sodium, calcium, iron, potassium, magnesium, zinc and vitamin C are in mg; and vitamins A, D and B12 and folate are in
+µg. A kJ energy value is converted to kcal. A blank optional value stays unknown and a typed
+0 stays a real zero. A barcode must pass its GTIN check digit. The sheet previews ready rows,
+duplicates and skipped rows before writing. Duplicate barcodes and custom foods with the
+same name and serving size are skipped; starter foods are never overwritten. The file stays
+on the device.
 
 ### Barcodes
 
-The scanner supports three paths:
+The camera supports three input paths:
 
 1. **Native BarcodeDetector** in a supporting browser. This is the fastest path.
 2. **Bundled ZXing decoder** for browsers without the native detector. It is loaded lazily
    on the first scan and is not part of the offline install until then.
 3. **Typed digits** when the camera is unavailable or permission is denied.
 
-Fuel does **not** look codes up in a product catalog. The first time you scan a code, you
-choose one of your foods, custom foods or recipes to link it to. After that, the next scan
-opens its portion sheet directly. Links are stored locally, included in JSON backups, and
-never uploaded.
+When a code is not in your local links, the camera stops and the custom-food form opens with
+the barcode attached and marked **Linked on save**. Enter the values from the label. **Create
+food** saves a normal custom food, links the code and opens the portion sheet. The next scan
+is local and works offline.
 
-If the camera cannot start, use **Scan → Enter digits**. If a code is unknown, the sheet says
-so and offers the same linking flow. A wrong checksum is rejected before any lookup.
+When online, the form offers **Find it online**. It sends only the barcode to Open Food Facts,
+a public database with millions of packaged products. A complete match fills the name, serving
+and label values for you to check. It does not save anything; submit the form to save the food
+and link the code. The form also offers **Link a food** to use an existing food instead of
+creating a new one.
+
+Open Food Facts may have no match, incomplete nutrition values, or values that differ from the
+package. The form says which case applies, links to the source page, and stays open for manual
+entry. An incomplete match fills only the name; it never fills false zeros. The lookup is one
+request at a time and stops when you close the form or choose **Link a food**. It does not send
+your diary, profile or camera frame.
+
+A wrong checksum is rejected before the form opens. Links are stored locally and included in
+JSON backups. The **Find it online** step is optional; normal scanning, local food search and
+the rest of the app keep working without a connection.
 
 ---
 
@@ -245,18 +279,23 @@ copied row keeps the nutrition snapshot from the original.
 
 ## Planning a week
 
-**Plan** is a seven-day strip of recipe-based meals. It is intentionally recipe-first: the
-shopping list can only be exact if the planned meal is a recipe with known ingredients.
+**Plan** is a seven-day strip of meals that can hold a recipe or a single food. Recipes feed
+the shopping list ingredient by ingredient; a planned food adds its serving grams.
 
 1. Choose a day in the strip.
-2. Add a recipe to breakfast, lunch, dinner or snacks.
-3. Set servings. The plan stores the recipe and the serving count, not copied macros.
-4. Open **Shopping list** to see every ingredient in the week, aggregated and scaled.
-5. Use **Log day** to append the planned meals to Today.
+2. Add a recipe or a food to breakfast, lunch, dinner or snacks. The picker has **Recipes**
+   and **Foods** tabs. **Foods** uses the same typo- and synonym-tolerant search as Log food
+   and shows each food's usual portion.
+3. Set servings. A planned recipe stores the recipe and serving count; a planned food stores
+   the food and serving count.
+4. Open **Shopping list** to see every ingredient and planned food in the week, aggregated
+   and scaled.
+5. Use **Log day** to append the planned meals to Today. A planned food writes a normal
+   snapshot entry.
 
 A planned meal can be removed or changed. If a recipe is deleted, dangling plan rows are
-cleaned up rather than left pointing at nothing. Single foods are logged directly, not
-planned.
+cleaned up rather than left pointing at nothing; a missing planned food is skipped safely.
+Plans saved before single-food planning still load.
 
 ---
 
@@ -322,7 +361,7 @@ Monday–Sunday week.
 - **Average intake** — food only, averaged over logged days.
 - **Days logged** — days with at least one food entry, and how many were within 10% of target.
 - **Average protein** — against the current protein target.
-- **Streak** — consecutive logged days ending today.
+- **Streak** — the current logging run, with today as a grace day until midnight.
 
 ### Week in review
 
@@ -352,7 +391,42 @@ arithmetic. There is no model and no upload.
 The energy chart shows food-only bars against the target line. The weight card shows the trend
 line and weekly rate; a single weigh-in is not enough to claim a trend. Measurements and
 vitals are optional check-ins for waist, hips, chest, arm, thigh, body fat, resting heart
-rate, blood pressure and sleep.
+rate, blood pressure, sleep, blood glucose and blood ketones. A ketone reading of 0.0 is kept
+as a real value. Glucose and ketones are typed values or come from a health CSV import, not a
+meter or wearable connection.
+
+### Nutrients
+
+**Full report** opens the 7- or 30-day nutrient report. It shows energy, macros, sodium,
+sugars, saturated fat and ten vitamins and minerals, each as an average over the days that
+carry that value. A reference intake, a coverage count and top food sources sit beside the
+number. A reference intake or your own custom target sits in that line. Sources are vitamins and
+minerals, ranked by their total share of a target day across the report. A blank row means no
+logged food carried the value; it is not zero. Total sugars are shown without a daily
+reference, because the common 50 g figure is for added sugar. The ten extra nutrients cover
+295 of the 448 starter foods, and the sheet says so. **Set micronutrient targets** opens the
+same editor from the report.
+
+The report also shows a **micronutrient density** score out of 100 when the range has at least
+3 logged days and at least 3 of the ten vitamins and minerals have values. For each nutrient
+with a value, it averages the days carrying that nutrient, divides by the target (custom or
+reference), scales to a 2,000 kcal day, caps at 100%, and averages the results. Missing
+nutrients are excluded, never counted as zero. Sodium, sugars and saturated fat are not
+scored, and the score stays hidden when the data is too thin.
+
+**Trend** shows one nutrient over 30 or 90 days. Choose a nutrient and range; the summary shows
+its average, target or upper limit, and coverage. The chart joins only adjacent days that carry
+a value, so a missing day is a gap, not zero; points above a goal by more than 20% (or above an
+upper limit) are amber. Coverage counts days with a value out of the full window, logged days,
+and entries that carried the nutrient. A nutrient with no values says so instead of drawing a
+flat line. The micronutrient target editor is available in this view too.
+
+### Streak and photos
+
+The streak card shows the current run, the best run and logged days in the last 70. Today is
+a grace day until midnight, so not logging yet does not break yesterday's run. **Progress
+photos** stores downscaled photos in this browser only, with a date and note; open a photo to
+view it at full size. They are not in JSON or automatic backups.
 
 ### Consistency
 
@@ -371,6 +445,13 @@ The maintenance estimate appears only after at least 10 logged days and two weig
 a week in the last 28 days. It is average intake minus the energy implied by the weight trend,
 shown with the caveat that weight moves for reasons no app can see.
 
+When that estimate exists, Progress compares it with the current calorie target plus the goal
+adjustment (for example, the deficit for losing fat). If the difference is at least 150 kcal,
+a **Suggested target** notice shows the suggested calories, macros and fibre, the observed
+maintenance and the reason. The 1,500 kcal male and 1,200 kcal female floors and the
+6,000 kcal ceiling apply. Nothing changes until you choose **Use suggested target**; that
+saves the suggestion as manual targets and leaves your profile alone.
+
 ---
 
 ## Settings and targets
@@ -386,9 +467,27 @@ Settings shows the inputs and the calculated target side by side:
 - protein, carbohydrate, fat and fibre targets,
 - the activity factor and protein basis used.
 
-**Manual** lets you set the calorie target yourself. Manual targets still show the calculated
-context, so you can see what you are overriding. The intake floors (1,500 kcal male,
-1,200 kcal female) are enforced for calculated targets and flagged for manual ones.
+**Manual** lets you set all five targets yourself: calories, protein, carbs, fat and fibre.
+Manual targets still show the calculated context, so you can see what you are overriding. The
+intake floors (1,500 kcal male, 1,200 kcal female) are enforced for calculated targets and
+flagged for manual ones.
+
+**Goal presets** is the faster path: maintain, cut 15%, lean bulk 10%, high protein or custom.
+Each preset shows its calorie and macro effect before you apply it. Custom targets set calories,
+protein, carbs, fat and fibre together, and numbers you type stay in place while you compare
+presets. A blank field is rejected; it never becomes zero. If your saved targets match no
+preset, none is selected until you choose one. It is a starting point, not a prescription; the
+manual fields remain editable.
+
+### Micronutrient targets
+
+**Micronutrient targets** sets an optional daily goal for each of the ten extra vitamins and
+minerals: calcium, iron, potassium, magnesium, zinc, vitamins A, C, D and B12, and folate. Leave
+a field blank to use the reference for your age and sex; the form shows that reference as a
+placeholder and hint. A saved custom target replaces only its own reference. The nutrient
+report labels it **custom target** and uses it for the percentage, tone and top-source ranking.
+**Use all reference values** clears every custom target. These are daily goals, not medical
+advice.
 
 ### Habits and budget
 
@@ -409,23 +508,48 @@ in kilograms and converted for display.
 ### Data safety
 
 - **Export JSON** — full backup, including foods, recipes, plates, plan, barcodes, settings and
-  logged history. This is the manual fallback and works in every browser.
+  logged history. Progress photos are the exception: they stay in IndexedDB and are not in
+  JSON. This is the manual fallback and works in every browser. It stays readable JSON, even
+  when automatic backups are encrypted.
+- **Save backup** — uses the phone share sheet where the browser can share a file (notably
+  iPhone Safari), and downloads otherwise. Use this on iPhone Safari and Firefox, which
+  cannot write to a folder.
 - **Automatic backup** — choose a folder once. After a change, Fuel writes or replaces a dated
-  JSON file (`fuel-YYYY-MM-DD.json`) in that folder. It keeps one file per day and does not
-  upload the file. The folder handle stays in this browser. If the browser cannot write a
-  folder or access needs a reconnect, use **Export JSON**. The file is a full, readable JSON
-  copy; use a folder whose other software you trust.
+  JSON file (`fuel-YYYY-MM-DD.json`) in that folder, reads the exact file back, and compares it
+  with the snapshot it wrote; encrypted files are decrypted and compared. Settings shows
+  **Verified** with the time, size and entry count. It keeps
+  one file per day and does not upload the file. The folder handle stays in this browser.
+- **Restore from folder** — list the newest 10 backup files in the connected folder, preview
+  the merge or replace counts, and restore. Encrypted files ask for their passphrase.
+- **Clean old backups** — opt-in and confirmed. It keeps the last 30 days, the newest file
+  from each older month, the newest file overall, and every safety copy.
+- **Encrypt backups** — optional. A passphrase of at least 8 characters encrypts automatic
+  backups. It stays in memory for this visit only; after a reload the folder is locked until
+  **Unlock**. A lost passphrase means the encrypted files cannot be read. **Turn off
+  encryption** writes a plain backup. Manual **Save backup** and **Export JSON** stay plain.
 - **Export CSV** — one journal for food, weight, water, measurements, vitals, notes, strength,
   cardio and fasts. Useful for a spreadsheet or a clinician.
 - **Import backup** — replace or merge. Merge adds new records, keeps the newest copy of a
   conflicting id and does not duplicate. Malformed files are rejected before writing.
+  Encrypted files ask for the passphrase.
+- **Import tracker CSV** — MyFitnessPal, Cronometer or generic tracker CSV. Previews rows,
+  dates and calories, then writes snapshot meals without a catalog lookup. A repeated file is
+  skipped on date, meal, name and calories; two identical items in one file are kept.
+- **Import products** — local CSV or JSON of packaged foods or menu items. Values are per
+  serving and saved per 100 g; optional barcodes link for offline scanning. Preview first;
+  duplicate barcodes and matching custom foods are skipped; starter foods are not changed.
+- **Import health CSV** — local CSV of weight and vitals. Existing weigh-ins are skipped, and
+  an imported vital fills only an empty field on that date. Preview shows ready dates and
+  kept values; zero ketones stay real. No wearable is connected.
 - **Load sample day** — adds demo content for exploring the UI.
-- **Erase entries** — removes diary history after confirmation. Read the confirmation; it is
-  deliberately specific about what is removed.
+- **Erase entries** — removes diary history after confirmation. When a folder is connected,
+  Fuel writes a verified safety copy first; if that copy fails, the erase stops. You can also
+  **Download copy** from the confirmation. Read the confirmation; it is deliberately specific
+  about what is removed.
 
 The app reports how much storage it uses and asks the browser for persistent storage. That
-does not replace a backup. Automatic folder backup is optional; the manual JSON export is
-the fallback when folder access is unavailable or stops working.
+does not replace a backup. Automatic folder backup is optional; **Save backup** or **Export
+JSON** is the fallback when folder access is unavailable or stops working.
 
 ---
 
@@ -456,13 +580,66 @@ See [Privacy](#data-backups-and-privacy) for what is and is not included in back
 
 Fuel stores the diary in **IndexedDB**, with a synchronous **localStorage mirror** for fast
 starts and crash recovery. The app makes no API calls for normal use. The only network
-requests are loading the app and, on first scanner use in a browser without a native detector,
-the bundled decoder chunk. Neither uploads camera frames or diary data.
+requests are loading the app, the bundled decoder chunk on first scanner use in a browser
+without a native detector, and an Open Food Facts lookup you start from an unknown barcode.
+That lookup sends only the barcode. Camera frames and diary data stay on the device.
 
 Automatic backup is a folder you choose in Settings. The browser keeps that folder handle in
 IndexedDB, and Fuel writes the same JSON backup shape there after a change. The file is
 written on this device only; it is not uploaded. A browser restart can ask you to reconnect
-the folder. If automatic backup is off or cannot write, **Export JSON** is the manual fallback.
+the folder. If automatic backup is off or cannot write, **Save backup** or **Export JSON** is
+the manual fallback.
+
+### When automatic backup needs attention
+
+Today shows one quiet notice when the backup is not doing its job:
+
+- **Failed** — the write, read-back or verification failed. The reason is in the notice.
+- **Paused** — the browser needs you to reconnect the folder in Settings.
+- **Locked** — encrypted backups are on and the passphrase is not in memory. Unlock in
+  Settings.
+- **Stale** — no file has been written for three days, or no file has been written yet.
+
+The notice has **Export JSON** and **Settings** links. It replaces the 30-day nudge while it
+is visible. A successful verified write clears it.
+
+### Verified writes and safety copies
+
+Fuel reads each automatic file back after writing it and compares it with the exact snapshot
+it wrote. A plain file must match byte for byte; an encrypted file is decrypted and compared.
+Settings shows **Verified** with the time, size and entry count. A file that cannot be read
+back, or does not match, is treated as a failure.
+
+When a backup folder is connected, **Erase entries** and **Replace everything** write a safety
+copy first: `fuel-YYYY-MM-DD-HHMMSS-before-erase.json` or `-before-replace.json`. The action
+stops if that copy fails. Both confirmations also offer **Download copy**; **Replace everything** shows the
+local counts it will delete.
+
+### Restore and cleanup
+
+**Restore from folder** lists the newest 10 backup files in the connected folder, with date
+and size. Choose one to see its merge/replace counts before anything changes. Encrypted files
+ask for the passphrase.
+
+**Clean old backups** only runs after a confirmation. It keeps the last 30 days, the newest
+file from each older month, the newest file overall, and every before-erase or before-replace
+copy. The Settings card shows the folder file count and size.
+
+### Encryption
+
+Encryption is optional and applies to automatic folder backups. A passphrase of at least 8
+characters is kept in memory for the visit only. Fuel derives a key with PBKDF2-SHA256 and
+encrypts the file with AES-GCM; the envelope still says it is an encrypted Fuel backup.
+**Lock now** drops the passphrase; after a reload the folder is locked until **Unlock**.
+**Turn off encryption** writes a plain backup. Fuel keeps its last check of the file across a
+reload, including a reload that waits at the browser permission prompt. If another tab writes
+the file after that check, Fuel stops and reports it instead of claiming the change was
+written. **Save backup** and **Export JSON** stay readable and plain, so keep a manual export
+if you need a copy that opens without Fuel.
+
+A lost passphrase means the encrypted files cannot be read. Fuel does not store the passphrase
+and cannot recover it. Delete old encrypted files or keep a plain manual export if that risk
+matters.
 
 What is included in JSON:
 
@@ -513,9 +690,14 @@ on one, try the main flows and report what is missing.
 | **The update says “Close other Fuel tabs, then retry”** | Close the other windows and choose **Retry**. One tab is enough; do not force-quit the app. |
 | **The app will not open offline** | It needs one successful online load first. Reconnect, open it, then try again. Installed PWAs cache the shell; a private window may not. |
 | **Camera does not start** | Check the browser's camera permission for the site. Use **Scan → Enter digits**, or **Quick add**. The typed path does not need a camera. |
-| **A barcode is not found** | Fuel only knows codes you linked. Choose a food/custom food/recipe to link, then scan again. |
+| **A barcode is not found** | The label form opens with the barcode attached. Enter the values yourself, or choose **Find it online**; choose **Link a food** to use an existing food. Saving links the code, then scan again. If online lookup is offline, enter the label yourself. |
 | **Search misses a food** | Try a shorter word, a synonym, or a common misspelling. If the food is branded or unusual, create a custom food. |
-| **Import fails** | Use a JSON file exported by Fuel, not a CSV. Very large files are rejected by a size ceiling; split the history or contact the maintainer with the error. |
+| **Import fails** | For **Import backup**, use a JSON file exported by Fuel; encrypted files ask for the passphrase used when they were written. For tracker, product or health CSV imports, check the required columns shown on the sheet and the 2 MB size limit. Very large backup files are rejected by a size ceiling. |
+| **Automatic backup says paused** | Open Settings → Data and choose **Reconnect folder**. The browser needs fresh permission after a restart. If that fails, use **Save backup** or **Export JSON**. |
+| **Automatic backup says locked** | Enter the backup passphrase in Settings → Data and choose **Unlock**. If you lost it, the encrypted files cannot be read; **Turn off encryption** writes a new plain backup of the current diary. |
+| **Automatic backup is behind** | Check that the folder still exists and the browser can write to it. Choose **Back up now**, or reconnect the folder. |
+| **I lost my backup passphrase** | Fuel cannot recover it. The encrypted files stay unreadable. **Turn off encryption** writes a plain backup of the current diary; export it and keep it somewhere safe. |
+| **The backup folder is full** | Use **Save backup** or **Export JSON**, then clean old files or choose another folder. |
 | **Targets look wrong** | Check profile weight, height, age, activity and goal. A logged weigh-in changes the target; the Settings context shows which inputs were used. |
 | **The weekly rate says “not enough data”** | Two weigh-ins spanning at least a week are required. Daily weight is noisy; the app refuses to invent a trend from one point. |
 | **Printing is blank** | Use the **Print** button in the weekly report card and choose a paper size in the browser dialog. The report is designed for paper; other cards are hidden when printing. |
@@ -525,12 +707,29 @@ on one, try the main flows and report what is missing.
 
 ## Known limits
 
-- The starter food table is 448 curated whole foods, not a branded catalog. Custom foods are
-  the local answer for labels.
+- The starter food table is 448 curated whole foods, not a branded catalog. An unknown
+  barcode can search Open Food Facts; custom foods and quick calories cover labels.
 - There is no cloud sync or multi-device account. JSON export/import is the bridge.
-- Meal planning is recipe-based; arbitrary single foods are logged directly.
-- Sodium, sugars and saturated fat cover 337 of the 448 starter foods and custom foods where
-  you enter them. Unknown is shown as unknown, never zero.
+- Automatic folder backup needs `showDirectoryPicker` (Chromium). iPhone Safari and Firefox
+  use **Save backup** instead. The folder picker, iPhone share sheet, Firefox download and a
+  two-tab run are **UNVERIFIED** on real devices; see the
+  [real-device check plan](development.md#real-device-checks).
+- Encrypted backups cannot be recovered without the passphrase. Manual **Save backup** and
+  **Export JSON** are not encrypted.
+- Automatic backup keeps one file per day. **Clean old backups** keeps 30 days plus monthly
+  copies; it never removes safety copies.
+- Meal planning covers one week; recipes and single foods can be planned, logged by day and
+  added to the shopping list. There is no repeating weekly plan or reminder.
+- Sodium, sugars and saturated fat cover 337 of the 448 starter foods. The ten extra vitamins
+  and minerals cover 295; 153 starter foods have no extra values. Custom foods and product
+  import can add these values from a label or file. Unknown is shown as unknown, never zero;
+  it is not a full label database.
+- Product import is local file import, not a hosted branded or restaurant-menu catalog.
+- Health import reads a local CSV only; there is no wearable, meter or HealthKit connection.
+- Progress photos are local only. They are not in JSON or automatic backups and are deleted
+  when site data is cleared.
+- Blood glucose and ketones are manual values or come from a health CSV import. There is no
+  meter, CGM, wearable or HealthKit connection.
 - Strength is sets, reps and load; there is no periodised programme builder or exercise media.
 - Vitals are manual; there is no wearable or HealthKit sync.
 - The food coach is deliberately conservative and is not medical advice.

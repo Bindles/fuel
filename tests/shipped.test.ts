@@ -10,6 +10,7 @@ import {
 } from '../src/lib/nutrition';
 import { buildIndex, searchFoods } from '../src/lib/search';
 import { journalCsv } from '../src/lib/journal';
+import { parseDiaryCsv } from '../src/lib/import-csv';
 import {
   addEntryFromFood,
   entriesForMeal,
@@ -223,18 +224,42 @@ describe('sodium, sugars and saturated fat', () => {
     expect(totals.sodiumDays).toBe(1);
   });
 
+  test('tracker CSV maps extra nutrient headers, keeps explicit zero and leaves absent columns unknown', () => {
+    const result = parseDiaryCsv(
+      'Date,Meal,Food,Calories,Calcium (mg),Iron (mg),Vitamin C (mg),' +
+        'Vitamin A (µg),Vitamin D (µg),Folate (µg)\n' +
+        '2026-12-01,Lunch,Oats,150,20,1.5,0,15,20,30'
+    );
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].micros).toEqual({
+      calcium: 20,
+      iron: 1.5,
+      vitaminC: 0,
+      vitaminA: 15,
+      vitaminD: 20,
+      folate: 30,
+    });
+
+    const plain = parseDiaryCsv('Date,Meal,Food,Calories\n2026-12-01,Lunch,Oats,150');
+    expect(plain.rows[0].micros).toBeUndefined();
+  });
+
   test('the CSV keeps late columns aligned for old rows', () => {
     hydrate({
       entries: [
-        { id: 'a', date: '2026-12-01', meal: 'lunch', name: 'Known', kcal: 100, p: 1, c: 1, f: 1, fiber: 1, sugar: 4, satFat: 2, sodium: 300, at: 1 },
+        { id: 'a', date: '2026-12-01', meal: 'lunch', name: 'Known', kcal: 100, p: 1, c: 1, f: 1, fiber: 1, sugar: 4, satFat: 2, sodium: 300, micros: { calcium: 123 }, at: 1 },
       ],
       weights: [{ date: '2026-12-01', kg: 80 }],
     });
     const lines = journalCsv(getState()).split('\n');
-    expect(lines[0]).toContain('sugar_g');
-    expect(lines[0].split(',')).toHaveLength(14);
-    expect(lines[1].split(',')).toHaveLength(14);
-    expect(lines[2].split(',')).toHaveLength(14);
+    const header = lines[0].split(',');
+    expect(header).toContain('sugar_g');
+    expect(header).toContain('calcium_mg');
+    expect(header).toHaveLength(24);
+    expect(lines[1].split(',')).toHaveLength(24);
+    expect(lines[2].split(',')).toHaveLength(24);
+    expect(lines[1].split(',')[14]).toBe('123');
+    expect(lines[2].split(',')[14]).toBe('');
     expect(lines[1]).toContain('300');
   });
 });
@@ -246,6 +271,15 @@ describe('portion memory and plate snapshots', () => {
     const entry = addEntryFromFood(banana, 118, '2026-12-01', 'lunch');
     updateEntry(entry.id, { grams: 150 });
     expect(getState().portions.banana).toBe(150);
+  });
+
+  test('a plate round-trip keeps extra micronutrients', () => {
+    hydrate({});
+    const banana = FOODS.find((food) => food.id === 'banana')!;
+    const entry = addEntryFromFood(banana, 118, '2026-12-01', 'lunch');
+    const plate = savePlate('Banana plate', [entry])!;
+    const [logged] = logPlate(plate.id, '2026-12-02', 'lunch');
+    expect(logged.micros?.potassium).toBe(422.44);
   });
 
   test('a plate keeps every entry instead of truncating', () => {

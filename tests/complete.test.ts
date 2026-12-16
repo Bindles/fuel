@@ -187,6 +187,27 @@ describe('daily notes and vitals', () => {
     expect(csv).toContain('vital,2026-12-01,Blood pressure,118/76');
     expect(csv).toContain('vital,2026-12-01,Sleep');
   });
+
+  test('glucose and ketones clamp and appear in the journal', () => {
+    hydrate({ entries: [] });
+    saveVitals('2026-12-01', { glucose: 98.6, ketones: 0.84 });
+    expect(vitalsFor('2026-12-01')).toEqual({
+      date: '2026-12-01',
+      glucose: 99,
+      ketones: 0.8,
+    });
+    saveVitals('2026-12-02', { glucose: 700, ketones: 0 });
+    expect(vitalsFor('2026-12-02')).toEqual({
+      date: '2026-12-02',
+      glucose: 600,
+      ketones: 0,
+    });
+    saveVitals('2026-12-03', { glucose: 0, ketones: -1 });
+    expect(vitalsFor('2026-12-03')).toBeUndefined();
+    const csv = journalCsv(getState());
+    expect(csv).toContain('vital,2026-12-01,Blood glucose');
+    expect(csv).toContain('vital,2026-12-01,Blood ketones');
+  });
 });
 
 describe('copied meals', () => {
