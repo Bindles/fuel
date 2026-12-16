@@ -3,7 +3,14 @@
  * network and no food matching. Each row becomes a snapshot entry, so the
  * imported diary never depends on a catalog that Fuel does not have.
  */
+import { detectCsvDelimiter, parseCsvRecords } from './csv';
 import { todayKey } from './date';
+import {
+  EXTRA_MICRO_KEYS,
+  EXTRA_MICRO_META,
+  type ExtraMicroKey,
+  type ExtraMicros,
+} from './nutrition';
 import type { ImportedEntry } from './store';
 
 /** A 5 MB diary export is several years of logging; more than that is not a diary. */
@@ -48,76 +55,18 @@ export interface CsvImportOptions {
   byteLength?: number;
 }
 
-/* ------------------------------------------------------------------ csv -- */
-
-function detectDelimiter(text: string): string {
-  const line =
-    text
-      .slice(0, 8_192)
-      .split(/\r?\n/)
-      .find((value) => value.trim()) ?? '';
-  const commas = (line.match(/,/g) ?? []).length;
-  const semicolons = (line.match(/;/g) ?? []).length;
-  return semicolons > commas ? ';' : ',';
-}
-
-/** RFC 4180 with BOM, CRLF, quoted commas and doubled quotes. */
-function parseCsv(text: string, delimiter: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  for (let index = 0; index < text.length; index++) {
-    const char = text[index];
-    if (quoted) {
-      if (char === '"') {
-        if (text[index + 1] === '"') {
-          cell += '"';
-          index++;
-        } else {
-          quoted = false;
-        }
-      } else {
-        cell += char;
-      }
-      continue;
-    }
-    if (char === '"') {
-      quoted = true;
-    } else if (char === delimiter) {
-      row.push(cell);
-      cell = '';
-    } else if (char === '\r') {
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = '';
-      if (text[index + 1] === '\n') index++;
-    } else if (char === '\n') {
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = '';
-    } else {
-      cell += char;
-    }
-  }
-  row.push(cell);
-  rows.push(row);
-  return rows.filter((values) => values.some((value) => value.trim() !== ''));
-}
-
 /* --------------------------------------------------------------- headers -- */
 
 function normalise(value: string): string {
   return value
     .replace(/^\uFEFF/, '')
+    .replace(/[µμ]/g, 'u')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
 
-const HEADER_ALIASES: Record<keyof ColumnMap, string[]> = {
+const HEADER_ALIASES: Record<string, string[]> = {
   date: ['date', 'day', 'date logged', 'logged', 'date time', 'start date'],
   meal: ['meal', 'meal name', 'meal group', 'category', 'meal type'],
   food: ['food', 'food name', 'item', 'name', 'description', 'food description'],
@@ -130,6 +79,19 @@ const HEADER_ALIASES: Record<keyof ColumnMap, string[]> = {
   satFat: ['saturated fat', 'saturated fat g', 'sat fat', 'sat fat g'],
   sodium: ['sodium', 'sodium mg'],
   grams: ['amount g', 'grams', 'grams g', 'weight g', 'quantity g', 'serving size g', 'serving g'],
+};
+
+const MICRO_ALIASES: Record<ExtraMicroKey, string[]> = {
+  calcium: ['calcium', 'calcium mg'],
+  iron: ['iron', 'iron mg'],
+  potassium: ['potassium', 'potassium mg'],
+  magnesium: ['magnesium', 'magnesium mg'],
+  zinc: ['zinc', 'zinc mg'],
+  vitaminA: ['vitamin a', 'vitamin a rae', 'vitamin a ug', 'vitamin a mcg'],
+  vitaminC: ['vitamin c', 'vitamin c mg', 'vitamin c ascorbic acid'],
+  vitaminD: ['vitamin d', 'vitamin d ug', 'vitamin d mcg'],
+  vitaminB12: ['vitamin b12', 'vitamin b-12', 'vitamin b12 ug', 'vitamin b12 mcg'],
+  folate: ['folate', 'folate dfe', 'folate ug', 'folic acid', 'folic acid ug'],
 };
 
 interface ColumnMap {
@@ -145,14 +107,19 @@ interface ColumnMap {
   satFat: number;
   sodium: number;
   grams: number;
+  micros: Partial<Record<ExtraMicroKey, number>>;
 }
 
 function mapColumns(header: string[]): ColumnMap | null {
   const normalized = header.map(normalise);
-  const find = (key: keyof ColumnMap): number => {
-    const aliases = HEADER_ALIASES[key];
+  const find = (key: string): number => {
+    const aliases = HEADER_ALIASES[key] ?? [];
     return normalized.findIndex((value) => aliases.includes(value));
   };
+  const micros: Partial<Record<ExtraMicroKey, number>> = {};
+  for (const key of EXTRA_MICRO_KEYS) {
+    micros[key] = normalized.findIndex((value) => MICRO_ALIASES[key].includes(value));
+  }
   const map: ColumnMap = {
     date: find('date'),
     meal: find('meal'),
@@ -166,6 +133,7 @@ function mapColumns(header: string[]): ColumnMap | null {
     satFat: find('satFat'),
     sodium: find('sodium'),
     grams: find('grams'),
+    micros,
   };
   if (map.date < 0 || map.food < 0 || map.kcal < 0) return null;
   return map;
@@ -337,8 +305,8 @@ export function parseDiaryCsv(text: string, options: CsvImportOptions = {}): Csv
   const clean = text.replace(/^\uFEFF/, '');
   if (!clean.trim()) throw new CsvImportError('empty');
 
-  const delimiter = detectDelimiter(clean);
-  const table = parseCsv(clean, delimiter);
+  const delimiter = detectCsvDelimiter(clean);
+  const table = parseCsvRecords(clean, delimiter).map((record) => record.cells);
   if (!table.length) throw new CsvImportError('empty');
 
   const today = options.today ?? todayKey();
@@ -387,6 +355,11 @@ export function parseDiaryCsv(text: string, options: CsvImportOptions = {}): Csv
     const sugar = optional(columns.sugar, 2_000);
     const satFat = optional(columns.satFat, 1_000);
     const sodium = optional(columns.sodium, 100_000);
+    const micros: ExtraMicros = {};
+    for (const key of EXTRA_MICRO_KEYS) {
+      const value = optional(columns.micros[key] ?? -1, EXTRA_MICRO_META[key].max);
+      if (value !== undefined) micros[key] = value;
+    }
     rows.push({
       date,
       meal: parseDiaryMeal(values[columns.meal] ?? ''),
@@ -399,6 +372,7 @@ export function parseDiaryCsv(text: string, options: CsvImportOptions = {}): Csv
       ...(sugar !== undefined ? { sugar } : {}),
       ...(satFat !== undefined ? { satFat } : {}),
       ...(sodium !== undefined ? { sodium } : {}),
+      ...(Object.keys(micros).length ? { micros } : {}),
       ...(grams !== null && grams >= 0
         ? { grams: Math.round(clamp(grams, 0, 100_000)) }
         : {}),
