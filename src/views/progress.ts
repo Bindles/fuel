@@ -4,6 +4,7 @@ import { goalProjection, weightTrend } from '../lib/trend';
 import { buildInsights } from '../lib/insights';
 import { escapeHtml, kcal as fmtKcal, grams as fmtG, kg as fmtKg, kgToLb, pct } from '../lib/format';
 import { estimatedMaintenance, withinCalorieTarget } from '../lib/nutrition';
+import { suggestAdaptiveTarget } from '../lib/adaptive-target';
 import { volumeBand, weeklySets } from '../lib/volume';
 import {
   formatCheckInDelta,
@@ -23,7 +24,7 @@ import {
   measurementsSorted,
   recordCoachReview,
   series,
-  streak,
+  setManualTargets,
   strengthSorted,
   strengthTemplates,
   targets,
@@ -36,6 +37,10 @@ import { icon, toast } from '../ui/dom';
 import { openMeasurementSheet } from '../ui/sheets/measurement';
 import { openVitalsSheet } from '../ui/sheets/vitals';
 import { openWeightSheet } from '../ui/sheets/weight';
+import { openNutrientSheet } from '../ui/sheets/nutrients';
+import { openStreakSheet } from '../ui/sheets/streaks';
+import { openPhotosSheet } from '../ui/sheets/photos';
+import { streakSummary } from '../lib/streaks';
 
 let checkInRoutineId: string | null = null;
 
@@ -212,7 +217,12 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
 
   const heat = series(todayKey(), 70);
   const activeDays = heat.filter((day) => day.logged).length;
-  const streakDays = streak();
+  const streaks = streakSummary(getState().entries, {
+    today: todayKey(),
+    targetKcal: target.kcal,
+    windowDays: 70,
+  });
+  const streakDays = streaks.current;
   const week = series(todayKey(), 7);
   const weekLogged = week.filter((day) => day.logged);
   const weekOnTarget = weekLogged.filter((day) =>
@@ -330,6 +340,7 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
   const microDays = (days: number): string =>
     days ? `average · ${days} ${days === 1 ? 'day' : 'days'} with data` : 'no days with data';
   const maintenance = estimatedMaintenance(getState().entries, getState().weights, todayKey(), 28);
+  const adaptive = suggestAdaptiveTarget(profile, target, maintenance);
   const latestM = latestMeasurement();
   const measurementHistory = measurementsSorted();
   const recentMeasurements = measurementHistory.slice(-5).reverse();
@@ -351,6 +362,12 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
   if (latestV?.sleepHours !== undefined) {
     vitalCells.push({ label: 'Sleep', value: `${latestV.sleepHours.toFixed(1)} h` });
   }
+  if (latestV?.glucose !== undefined) {
+    vitalCells.push({ label: 'Glucose', value: `${latestV.glucose} mg/dL` });
+  }
+  if (latestV?.ketones !== undefined) {
+    vitalCells.push({ label: 'Ketones', value: `${latestV.ketones.toFixed(1)} mmol/L` });
+  }
   const vitalSummary = (log: (typeof vitalHistory)[number]): string =>
     [
       log.bodyFat !== undefined ? `Body fat ${log.bodyFat.toFixed(1)}%` : '',
@@ -359,6 +376,8 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
         ? `BP ${log.systolic}/${log.diastolic}`
         : '',
       log.sleepHours !== undefined ? `Sleep ${log.sleepHours.toFixed(1)} h` : '',
+      log.glucose !== undefined ? `Glucose ${log.glucose} mg/dL` : '',
+      log.ketones !== undefined ? `Ketones ${log.ketones.toFixed(1)} mmol/L` : '',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -424,6 +443,13 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
       ${goalMarkup()}
       ${weekly ? `<p class="week-balance ${weekly.balance < 0 ? 'is-over' : ''}">Weekly budget · <b>${weekly.balance < 0 ? `${fmtKcal(-weekly.balance)} over` : `${fmtKcal(weekly.balance)} left`}</b> of ${fmtKcal(weekly.target)} · ${escapeHtml(monthDay(weekly.start))}–${escapeHtml(monthDay(weekly.end))}${getState().settings.habits.exerciseCredit ? ' · includes training' : ''}</p>` : ''}
       <p class="review__estimate">${maintenance ? `Estimated maintenance <b>${fmtKcal(maintenance)} kcal</b> — your target is ${target.kcal > maintenance ? `${fmtKcal(target.kcal - maintenance)} below` : target.kcal < maintenance ? `${fmtKcal(maintenance - target.kcal)} above` : 'right on it'}.` : 'Maintenance estimate appears after 10 logged days and two weigh-ins across 28 days.'}</p>
+      ${adaptive
+        ? `<div class="notice" data-adaptive-target>
+             <p class="notice__title">Suggested target: ${fmtKcal(adaptive.suggested.kcal)} kcal</p>
+             <p class="notice__body">Protein ${fmtG(adaptive.suggested.protein)} g · carbs ${fmtG(adaptive.suggested.carbs)} g · fat ${fmtG(adaptive.suggested.fat)} g · fibre ${fmtG(adaptive.suggested.fiber)} g. ${escapeHtml(adaptive.reason)} Nothing changes unless you apply it; applying saves these as manual targets.</p>
+             <button class="btn btn--ghost btn--sm" type="button" data-apply-adaptive-target>Use suggested target</button>
+           </div>`
+        : ''}
     </section>
 
     ${reviewCard}
@@ -533,7 +559,7 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
                 </details>`
              : ''}`
         : `<div class="empty empty--tight">
-             <p class="empty__body">Body fat, resting heart rate, blood pressure and sleep. Optional, one check-in a day.</p>
+             <p class="empty__body">Body fat, resting heart rate, blood pressure, sleep, glucose and ketones. Optional, one check-in a day.</p>
              <button class="btn btn--primary" type="button" data-log-vitals>${icon('plus', 16)} Log first vitals</button>
            </div>`}
     </section>
@@ -562,7 +588,10 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
     <section class="card" aria-label="Nutrients">
       <div class="card__head">
         <h2 class="card__title">${icon('info', 16)} Nutrients</h2>
-        <span class="card__meta">days logged only</span>
+        <div class="card__actions">
+          <button class="btn btn--ghost btn--sm" type="button" data-open-nutrient-trend>Trend</button>
+          <button class="btn btn--ghost btn--sm" type="button" data-open-nutrients>Full report</button>
+        </div>
       </div>
       ${microKnown
         ? `<div class="micro-grid">
@@ -588,6 +617,24 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
           .join('')}
       </div>
       <div class="heat__foot"><span>10 weeks ago</span><span>Today</span></div>
+    </section>
+
+    <section class="card" aria-label="Logging streak">
+      <div class="card__head">
+        <h2 class="card__title">Logging streak</h2>
+        <span class="card__meta">best ${streaks.best} ${streaks.best === 1 ? 'day' : 'days'}</span>
+      </div>
+      <p class="fine"><b>${streaks.current} ${streaks.current === 1 ? 'day' : 'days'} in a row.</b> ${streaks.loggedDays} of the last ${streaks.windowDays} days logged. ${streaks.todayLogged ? 'Today is logged.' : 'Today is still open.'}</p>
+      <button class="btn btn--ghost btn--block" type="button" data-open-streak>View streak</button>
+    </section>
+
+    <section class="card" aria-label="Progress photos">
+      <div class="card__head">
+        <h2 class="card__title">Progress photos</h2>
+        <span class="card__meta">this browser</span>
+      </div>
+      <p class="fine">Same light, same pose, once a week. Photos stay in this browser and are not in your JSON or automatic backup.</p>
+      <button class="btn btn--ghost btn--block" type="button" data-open-photos>Open photos</button>
     </section>
 
     <section class="card report" aria-label="Printable weekly report">
@@ -651,6 +698,13 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
     toast('Review restored');
   });
 
+  host.querySelector('[data-apply-adaptive-target]')?.addEventListener('click', () => {
+    if (!adaptive) return;
+    setManualTargets(adaptive.suggested);
+    toast(`Target updated to ${fmtKcal(adaptive.suggested.kcal)} kcal`);
+    // setManualTargets commits silently, so repaint the current route here.
+    setDays(days);
+  });
   host.querySelector('[data-log-weight]')?.addEventListener('click', () =>
     openWeightSheet({ date: todayKey() })
   );
@@ -660,6 +714,12 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
   host.querySelectorAll('[data-log-vitals]').forEach((button) => {
     button.addEventListener('click', () => openVitalsSheet({ date: todayKey() }));
   });
+  host.querySelector('[data-open-nutrients]')?.addEventListener('click', () => openNutrientSheet());
+  host
+    .querySelector('[data-open-nutrient-trend]')
+    ?.addEventListener('click', () => openNutrientSheet({ view: 'trend' }));
+  host.querySelector('[data-open-streak]')?.addEventListener('click', () => openStreakSheet());
+  host.querySelector('[data-open-photos]')?.addEventListener('click', () => openPhotosSheet());
   host.querySelector('[data-print]')?.addEventListener('click', () => window.print());
 
   host.querySelectorAll<HTMLButtonElement>('[data-checkin-routine]').forEach((button) => {
