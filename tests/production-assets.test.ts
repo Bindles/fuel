@@ -37,6 +37,7 @@ describe('production shell and manifest', () => {
     const html = read('index.html');
     expect(html).toContain('<script src="/theme-init.js"></script>');
     expect(html).toContain("script-src 'self'");
+    expect(html).toContain('https://world.openfoodfacts.org');
     expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
   });
 

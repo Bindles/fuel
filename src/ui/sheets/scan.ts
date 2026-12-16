@@ -1,7 +1,7 @@
-import { barcodeLabel, normalizeBarcode } from '../../lib/barcode';
+import { normalizeBarcode } from '../../lib/barcode';
+import type { ProductLookupResult } from '../../lib/product-lookup';
 import { lookupBarcode } from '../../lib/store';
 import { icon, must, openSheet, toast } from '../dom';
-import { openBarcodeLinkSheet } from './barcode-link';
 
 interface DetectedBarcodeLike {
   rawValue: string;
@@ -34,11 +34,14 @@ interface FallbackReader {
 /**
  * Prefer the native detector. On browsers without it (notably Safari), lazily
  * load a one-dimensional decoder; the chunk only arrives when a camera scan
- * actually needs it. Unknown codes are still linked locally, and typing the
- * number remains the final fallback.
+ * actually needs it. An unknown code stops the camera and opens the custom
+ * food form with the barcode attached; typing the number remains the final
+ * fallback.
  */
 export function openScanSheet(options: {
   onFood: (foodId: string, code: string) => void;
+  /** Test seam; production uses Open Food Facts from the food form. */
+  lookupProduct?: (code: string, signal?: AbortSignal) => Promise<ProductLookupResult | null>;
 }): void {
   const Detector = (window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor })
     .BarcodeDetector;
@@ -103,17 +106,14 @@ export function openScanSheet(options: {
           </label>
           <p class="scan-error" id="scan-error" role="alert"></p>
         </form>
-        <p class="fine fine--dim scan-privacy">${icon('info', 14)} Codes stay on this device. Nothing is uploaded.</p>
+        <p class="fine fine--dim scan-privacy">${icon('info', 14)} Codes stay here. Online lookup is optional and sends only the barcode.</p>
       </div>
-      <div class="scan-result" id="scan-result" aria-live="polite" hidden></div>
     </div>`;
 
   const stage = must<HTMLElement>(panel, '#scan-stage');
   const video = must<HTMLVideoElement>(panel, '#scan-video');
   const placeholder = must<HTMLElement>(panel, '#scan-placeholder');
   const status = must<HTMLElement>(panel, '#scan-status');
-  const flow = must<HTMLElement>(panel, '#scan-flow');
-  const result = must<HTMLElement>(panel, '#scan-result');
   const manual = must<HTMLFormElement>(panel, '#scan-manual');
   const codeInput = must<HTMLInputElement>(panel, '#scan-code');
   const error = must<HTMLElement>(panel, '#scan-error');
@@ -329,20 +329,6 @@ export function openScanSheet(options: {
     }
   }
 
-  function resetFlow(): void {
-    result.hidden = true;
-    flow.hidden = false;
-    codeInput.value = '';
-    error.textContent = '';
-    video.hidden = false;
-    placeholder.hidden = true;
-    stage.classList.remove('is-off');
-    torchOn = false;
-    torch.classList.remove('is-on');
-    torch.setAttribute('aria-pressed', 'false');
-    void startCamera();
-  }
-
   function handleDetected(raw: string): void {
     if (closed) return;
     const code = normalizeBarcode(raw);
@@ -366,31 +352,20 @@ export function openScanSheet(options: {
       options.onFood(food.id, code);
       return;
     }
-    showUnknown(code);
+    openLabelForm(code);
   }
 
-  function showUnknown(code: string): void {
-    stopCamera();
-    flow.hidden = true;
-    result.hidden = false;
-    result.innerHTML = `
-      <div class="scan-hit">
-        <span class="scan-hit__eyebrow">New barcode</span>
-        <b class="scan-hit__code">${barcodeLabel(code)}</b>
-        <p class="scan-hit__body">This code is not linked to a food yet. Choose one once, and the next scan opens its portion sheet directly.</p>
-        <div class="scan-hit__actions">
-          <button class="btn btn--primary" type="button" id="scan-link">${icon('search', 16)} Link a food</button>
-          <button class="btn btn--ghost" type="button" id="scan-again">Scan again</button>
-        </div>
-      </div>`;
-    result.querySelector('#scan-link')?.addEventListener('click', () => {
-      close();
-      openBarcodeLinkSheet({
-        code,
-        onLinked: (food) => options.onFood(food.id, code),
-      });
-    });
-    result.querySelector('#scan-again')?.addEventListener('click', resetFlow);
+  function openLabelForm(code: string): void {
+    close();
+    void import('./foods')
+      .then(({ openFoodsSheet }) => {
+        openFoodsSheet({
+          barcode: code,
+          lookupProduct: options.lookupProduct,
+          onComplete: (food) => options.onFood(food.id, code),
+        });
+      })
+      .catch(() => toast('The food form could not open'));
   }
 
   manual.addEventListener('submit', (event) => {
