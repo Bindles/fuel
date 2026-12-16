@@ -14,8 +14,12 @@ import {
   scaleFood,
   scaleSnapshot,
   weekBalance,
+  EXTRA_MICRO_KEYS,
+  normalizeMicroTarget,
+  type ExtraMicros,
   type Macro,
   type Micro,
+  type MicroTargets,
   type Profile,
   type Targets,
   EMPTY_MACRO,
@@ -136,7 +140,14 @@ export interface Measurement {
   thigh?: number;
 }
 
-export type VitalKey = 'bodyFat' | 'restingHr' | 'systolic' | 'diastolic' | 'sleepHours';
+export type VitalKey =
+  | 'bodyFat'
+  | 'restingHr'
+  | 'systolic'
+  | 'diastolic'
+  | 'sleepHours'
+  | 'glucose'
+  | 'ketones';
 
 /** One optional check-in per day; blood pressure is stored as the two numbers. */
 export interface VitalLog {
@@ -150,6 +161,10 @@ export interface VitalLog {
   diastolic?: number;
   /** hours */
   sleepHours?: number;
+  /** blood glucose, mg/dL */
+  glucose?: number;
+  /** blood ketones, mmol/L */
+  ketones?: number;
 }
 
 export interface DailyNote {
@@ -162,7 +177,10 @@ export interface PlannedMeal {
   id: string;
   date: string;
   meal: Meal;
-  recipeId: string;
+  /** A planned recipe. Older saves only have this field. */
+  recipeId?: string;
+  /** A planned single food; new rows carry one of recipeId or foodId. */
+  foodId?: string;
   servings: number;
 }
 
@@ -214,6 +232,8 @@ export interface Settings {
   /** When false, targets are derived from the profile every read. */
   manual: boolean;
   manualTargets: Targets;
+  /** Optional daily goals for the ten extra micronutrients. */
+  microTargets: MicroTargets;
   habits: Habits;
   /** Device-local food coach preferences and restrictions. */
   coach: CoachSettings;
@@ -265,6 +285,7 @@ function defaultSettings(): Settings {
     profile: { ...DEFAULT_PROFILE },
     manual: false,
     manualTargets: autoTargets(DEFAULT_PROFILE),
+    microTargets: {},
     habits: {
       waterMl: 2500,
       fastHours: 16,
@@ -436,6 +457,7 @@ export function migrate(raw: unknown): AppState {
     profile,
     manual: Boolean(data.settings?.manual),
     manualTargets,
+    microTargets: sanitizeMicroTargets(data.settings?.microTargets),
     habits: {
       waterMl: num(data.settings?.habits?.waterMl, 2500, 500, 6000),
       fastHours: num(data.settings?.habits?.fastHours, 16, 10, 48),
@@ -552,7 +574,12 @@ export function migrate(raw: unknown): AppState {
       ? data.plan
           .filter(isPlanItem)
           .map(sanitizePlanItem)
-          .filter((item) => recipeIds.has(item.recipeId))
+          .filter((item) =>
+            item.recipeId !== undefined
+              ? recipeIds.has(item.recipeId)
+              : item.foodId !== undefined &&
+                (FOOD_BY_ID.has(item.foodId) || customIds.has(item.foodId))
+          )
       : [],
     barcodes,
     plates,
@@ -590,8 +617,37 @@ function isDate(value: unknown): value is string {
 }
 
 function optionalNutrient(value: unknown, max: number): number | undefined {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined;
   return Math.round(Math.min(max, value) * 10) / 10;
+}
+
+/** Keep finite non-negative extra micros; an absent value stays absent. */
+function sanitizeExtraMicros(value: unknown): ExtraMicros | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const source = value as Record<string, unknown>;
+  const out: ExtraMicros = {};
+  for (const key of EXTRA_MICRO_KEYS) {
+    const amount = source[key];
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) continue;
+    out[key] = Math.round(Math.min(100_000, amount) * 100) / 100;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * Optional daily targets. Invalid entries are dropped; a missing key means
+ * "use the reference for this profile", so an empty object is valid.
+ */
+function sanitizeMicroTargets(value: unknown): MicroTargets {
+  const out: MicroTargets = {};
+  if (!value || typeof value !== 'object') return out;
+  const source = value as Record<string, unknown>;
+  for (const key of EXTRA_MICRO_KEYS) {
+    const target = normalizeMicroTarget(key, source[key]);
+    if (target === undefined) continue;
+    out[key] = target;
+  }
+  return out;
 }
 
 function isEntry(value: unknown): value is Entry {
@@ -635,6 +691,7 @@ function sanitizeEntry(entry: Entry): Entry {
     sugar: optionalNutrient(entry.sugar, 10_000),
     satFat: optionalNutrient(entry.satFat, 10_000),
     sodium: optionalNutrient(entry.sodium, 100_000),
+    micros: sanitizeExtraMicros(entry.micros),
     grams: entry.grams === undefined ? undefined : num(entry.grams, 0, 0, 100_000),
     at: num(entry.at, 0, 0, Number.MAX_SAFE_INTEGER),
   };
@@ -828,27 +885,40 @@ function dedupeMeasurements(logs: Measurement[]): Measurement[] {
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-const VITAL_RANGES: Record<VitalKey, { min: number; max: number; decimals: number }> = {
+/** One owner for form ranges, store clamps and display precision. */
+export const VITAL_RANGES: Record<VitalKey, { min: number; max: number; decimals: number }> = {
   bodyFat: { min: 1, max: 75, decimals: 1 },
   restingHr: { min: 20, max: 250, decimals: 0 },
   systolic: { min: 50, max: 300, decimals: 0 },
   diastolic: { min: 30, max: 200, decimals: 0 },
   sleepHours: { min: 0.1, max: 24, decimals: 1 },
+  glucose: { min: 20, max: 600, decimals: 0 },
+  ketones: { min: 0, max: 10, decimals: 1 },
 };
 const VITAL_KEYS = Object.keys(VITAL_RANGES) as VitalKey[];
+/** Zero is a real lab result for ketones, but not for the other vitals. */
+export const ZERO_ALLOWED: ReadonlySet<VitalKey> = new Set<VitalKey>(['ketones']);
+
+function validVital(key: VitalKey, value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    (value > 0 || (value === 0 && ZERO_ALLOWED.has(key)))
+  );
+}
 
 function isVital(value: unknown): value is VitalLog {
   if (!value || typeof value !== 'object') return false;
   const log = value as VitalLog;
   if (!isDate(log.date)) return false;
-  return VITAL_KEYS.some((key) => Number.isFinite(log[key]));
+  return VITAL_KEYS.some((key) => validVital(key, log[key]));
 }
 
 function sanitizeVital(log: VitalLog): VitalLog {
   const next: VitalLog = { date: log.date };
   for (const key of VITAL_KEYS) {
     const value = log[key];
-    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+    if (!validVital(key, value)) continue;
     const range = VITAL_RANGES[key];
     const factor = 10 ** range.decimals;
     next[key] = Math.round(Math.min(range.max, Math.max(range.min, value)) * factor) / factor;
@@ -889,12 +959,15 @@ function dedupeNotes(notes: DailyNote[]): DailyNote[] {
 
 function isPlanItem(value: unknown): value is PlannedMeal {
   if (!value || typeof value !== 'object') return false;
-  const item = value as PlannedMeal;
+  const item = value as Partial<PlannedMeal>;
+  const hasRecipe = typeof item.recipeId === 'string' && item.recipeId.length > 0;
+  const hasFood = typeof item.foodId === 'string' && item.foodId.length > 0;
   return (
     typeof item.id === 'string' &&
     isDate(item.date) &&
-    MEALS.includes(item.meal) &&
-    typeof item.recipeId === 'string' &&
+    MEALS.includes(item.meal as Meal) &&
+    (hasRecipe || hasFood) &&
+    typeof item.servings === 'number' &&
     Number.isFinite(item.servings)
   );
 }
@@ -922,13 +995,17 @@ function dedupeBarcodes(links: BarcodeLink[]): BarcodeLink[] {
 }
 
 function sanitizePlanItem(item: PlannedMeal): PlannedMeal {
-  return {
+  const base = {
     id: item.id.slice(0, 80),
     date: item.date,
     meal: item.meal,
-    recipeId: item.recipeId.slice(0, 80),
     servings: Math.round(num(item.servings, 1, 1, 12)),
   };
+  // Prefer recipeId when a malformed row carries both, matching older saves.
+  if (typeof item.recipeId === 'string' && item.recipeId.length > 0) {
+    return { ...base, recipeId: item.recipeId.slice(0, 80) };
+  }
+  return { ...base, foodId: (item.foodId ?? '').slice(0, 80) };
 }
 
 function isFood(value: unknown): value is Food {
@@ -955,6 +1032,7 @@ function sanitizeFood(food: Food): Food {
     sugar: optionalNutrient(food.sugar, 1_000),
     satFat: optionalNutrient(food.satFat, 1_000),
     sodium: optionalNutrient(food.sodium, 100_000),
+    micros: sanitizeExtraMicros(food.micros),
     // A portion cannot be zero-length: the sheet divides by these.
     sg: num(food.sg, 100, 1, 5_000),
     sl: typeof food.sl === 'string' && food.sl.trim() ? food.sl.trim().slice(0, 40) : '100 g',
@@ -1040,6 +1118,7 @@ function sanitizePlate(plate: Plate): Plate {
       sugar: optionalNutrient(item.sugar, 10_000),
       satFat: optionalNutrient(item.satFat, 10_000),
       sodium: optionalNutrient(item.sodium, 100_000),
+      micros: sanitizeExtraMicros(item.micros),
     });
   }
   const safeId = plate.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
@@ -1095,6 +1174,9 @@ function isCleanState(value: unknown): value is AppState {
   if (typeof data.savedAt !== 'number' || typeof data.onboarded !== 'boolean') return false;
   if (!data.settings?.profile || !data.settings.habits || !data.settings.coach) return false;
   if (typeof data.settings.manual !== 'boolean' || !data.settings.manualTargets) return false;
+  // A mirror from before custom micronutrient targets is not clean: migrate it
+  // instead of adopting a state where the field is missing.
+  if (!data.settings.microTargets || typeof data.settings.microTargets !== 'object') return false;
   if (!data.portions || typeof data.portions !== 'object') return false;
   for (const grams of Object.values(data.portions)) {
     if (typeof grams !== 'number' || !Number.isFinite(grams) || grams <= 0) return false;
@@ -1329,6 +1411,11 @@ export function targets(): Targets {
   return state.settings.manual
     ? state.settings.manualTargets
     : autoTargets(state.settings.profile);
+}
+
+/** Custom targets only. Missing keys use the reference for the current profile. */
+export function microTargets(): MicroTargets {
+  return state.settings.microTargets;
 }
 
 export function entriesForMeal(date: string, meal: Meal): Entry[] {
@@ -1593,6 +1680,7 @@ export interface ImportedEntry {
   sugar?: number;
   satFat?: number;
   sodium?: number;
+  micros?: ExtraMicros;
   grams?: number;
 }
 
@@ -1640,6 +1728,7 @@ export function addImportedEntries(rows: ImportedEntry[]): { added: number; skip
       ...(row.sugar !== undefined ? { sugar: Math.round(num(row.sugar, 0, 0, 10_000) * 10) / 10 } : {}),
       ...(row.satFat !== undefined ? { satFat: Math.round(num(row.satFat, 0, 0, 10_000) * 10) / 10 } : {}),
       ...(row.sodium !== undefined ? { sodium: Math.round(num(row.sodium, 0, 0, 100_000)) } : {}),
+      ...(sanitizeExtraMicros(row.micros) ? { micros: sanitizeExtraMicros(row.micros) } : {}),
       ...(row.grams !== undefined ? { grams: Math.round(num(row.grams, 0, 0, 100_000)) } : {}),
       quick: true,
       at: at + added,
@@ -1648,6 +1737,59 @@ export function addImportedEntries(rows: ImportedEntry[]): { added: number; skip
   }
   if (added) commit();
   return { added, skipped };
+}
+
+/* ---------------------------------------------------------- health import -- */
+
+export interface HealthImportApplyRow {
+  date: string;
+  weightKg?: number;
+  vitals?: Partial<Omit<VitalLog, 'date'>>;
+}
+
+/**
+ * Apply validated health-import rows in one commit. Existing weigh-ins are
+ * kept, and an imported vital fills only an empty field on that date. Rows are
+ * applied oldest first so the latest weigh-in sets the profile weight.
+ */
+export function applyHealthImport(
+  rows: readonly HealthImportApplyRow[]
+): { weights: number; vitals: number } {
+  let weights = 0;
+  let vitals = 0;
+  const sorted = rows
+    .filter((row) => isDate(row.date))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  for (const row of sorted) {
+    if (row.weightKg !== undefined && Number.isFinite(row.weightKg) && row.weightKg > 0) {
+      if (!state.weights.some((log) => log.date === row.date)) {
+        const kg = Math.round(row.weightKg * 10) / 10;
+        state.weights.push({ date: row.date, kg, profileBefore: state.settings.profile.weightKg });
+        const latest = latestWeight();
+        if (latest && row.date >= latest.date) state.settings.profile.weightKg = kg;
+        weights++;
+      }
+    }
+    if (!row.vitals) continue;
+    let day = vitalsFor(row.date);
+    for (const key of VITAL_KEYS) {
+      const value = row.vitals[key];
+      if (!validVital(key, value)) continue;
+      if (day && day[key] !== undefined) continue;
+      const range = VITAL_RANGES[key];
+      const factor = 10 ** range.decimals;
+      const rounded =
+        Math.round(Math.min(range.max, Math.max(range.min, value)) * factor) / factor;
+      if (!day) {
+        day = { date: row.date };
+        state.vitals.push(day);
+      }
+      day[key] = rounded;
+      vitals++;
+    }
+  }
+  if (weights || vitals) commit();
+  return { weights, vitals };
 }
 
 export function measurementsSorted(): Measurement[] {
@@ -1694,13 +1836,13 @@ export function vitalsFor(date: string): VitalLog | undefined {
   return state.vitals.find((log) => log.date === date);
 }
 
-/** Replace the day's values so clearing a field clears that metric. */
+/** Replace the day's check-in with the supplied metrics; omitted keys are cleared. */
 export function saveVitals(date: string, values: Partial<Omit<VitalLog, 'date'>>): void {
   const existing = vitalsFor(date);
   const next: VitalLog = { date };
   for (const key of VITAL_KEYS) {
     const value = values[key];
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) continue;
+    if (!validVital(key, value)) continue;
     const range = VITAL_RANGES[key];
     const factor = 10 ** range.decimals;
     next[key] = Math.round(Math.min(range.max, Math.max(range.min, value)) * factor) / factor;
@@ -1752,19 +1894,24 @@ export function plannedFor(date: string): PlannedMeal[] {
 }
 
 export function plannedFood(item: PlannedMeal): { food: Food; grams: number; macros: Macro } | null {
-  const food = findFood(item.recipeId);
+  const food = findFood(item.recipeId ?? item.foodId);
   if (!food) return null;
   const grams = food.sg * item.servings;
   return { food, grams, macros: scaleFood(food, grams) };
 }
 
-export function addPlannedMeal(date: string, meal: Meal, recipeId: string, servings = 1): boolean {
-  if (!recipeById(recipeId)) return false;
+/**
+ * Plan a recipe or a single food. `refId` is checked as a recipe first, then
+ * as a food; older callers only pass recipe ids.
+ */
+export function addPlannedMeal(date: string, meal: Meal, refId: string, servings = 1): boolean {
+  const isRecipe = recipeById(refId) !== undefined;
+  if (!isRecipe && !findFood(refId)) return false;
   state.plan.push({
     id: uid(),
     date,
     meal,
-    recipeId,
+    ...(isRecipe ? { recipeId: refId } : { foodId: refId }),
     servings: Math.max(1, Math.min(12, Math.round(servings))),
   });
   commit();
@@ -1825,18 +1972,26 @@ export function logPlannedDay(date: string): number {
   return count;
 }
 
-/** Aggregate recipe ingredients across a list of planned dates. */
+/** Aggregate recipe ingredients and planned single foods across planned dates. */
 export function shoppingList(dates: string[]): ShoppingRow[] {
   const wanted = new Set(dates);
   const grams = new Map<string, number>();
   for (const item of state.plan) {
     if (!wanted.has(item.date)) continue;
-    const recipe = recipeById(item.recipeId);
-    if (!recipe) continue;
-    const scale = item.servings / Math.max(1, recipe.servings);
-    for (const ingredient of recipe.ingredients) {
-      grams.set(ingredient.foodId, (grams.get(ingredient.foodId) ?? 0) + ingredient.grams * scale);
+    if (item.recipeId !== undefined) {
+      const recipe = recipeById(item.recipeId);
+      if (!recipe) continue;
+      const scale = item.servings / Math.max(1, recipe.servings);
+      for (const ingredient of recipe.ingredients) {
+        grams.set(ingredient.foodId, (grams.get(ingredient.foodId) ?? 0) + ingredient.grams * scale);
+      }
+      continue;
     }
+    // A planned single food contributes its own serving grams, so the list
+    // still covers everything planned without inventing ingredients for it.
+    const food = findFood(item.foodId);
+    if (!food) continue;
+    grams.set(food.id, (grams.get(food.id) ?? 0) + food.sg * item.servings);
   }
   const rows: ShoppingRow[] = [];
   for (const [foodId, value] of grams) {
@@ -2000,7 +2155,10 @@ export function weeklyBudget(date = todayKey()): {
   return weekBalance(kcalByDay, date, targets().kcal, trainingCredit);
 }
 
-export interface MicroTotals extends Required<Micro> {
+export interface MicroTotals {
+  sugar: number;
+  satFat: number;
+  sodium: number;
   /** Entries carrying at least one micro value. */
   known: number;
   /** All entries on the day. */
@@ -2079,6 +2237,7 @@ export function savePlate(name: string, source: Entry[]): Plate | null {
       sugar: entry.sugar,
       satFat: entry.satFat,
       sodium: entry.sodium,
+      micros: sanitizeExtraMicros(entry.micros),
     })),
     createdAt: now,
     at: now,
@@ -2114,6 +2273,7 @@ export function logPlate(id: string, date: string, meal: Meal): Entry[] {
     sugar: item.sugar,
     satFat: item.satFat,
     sodium: item.sodium,
+    micros: sanitizeExtraMicros(item.micros),
     at: at + index,
   }));
   state.entries.push(...entries);
@@ -2273,6 +2433,33 @@ export function addEntryFromFood(
   return entry;
 }
 
+/** Log one food into several days at its current portion; each day owns a snapshot. */
+export function logFoodToDates(
+  food: Food,
+  gramsValue: number,
+  meal: Meal,
+  dates: string[]
+): Entry[] {
+  const unique = [...new Set(dates)].filter((date) => isDate(date)).slice(0, 7);
+  if (!unique.length) return [];
+  const grams = Math.max(1, Math.round(gramsValue));
+  const at = Date.now();
+  const entries = unique.map((date, index) => ({
+    id: uid(),
+    date,
+    meal,
+    name: food.name,
+    foodId: food.id,
+    grams,
+    at: at + index,
+    ...scaleFood(food, grams),
+  }));
+  state.entries.push(...entries);
+  state.portions[food.id] = grams;
+  commit();
+  return entries;
+}
+
 export function addQuickEntry(
   input: { name: string; kcal: number; p: number; c: number; f: number },
   date: string,
@@ -2323,6 +2510,7 @@ export function updateEntry(id: string, patch: Partial<Pick<Entry, 'meal' | 'gra
       entry.sugar = scaled.sugar;
       entry.satFat = scaled.satFat;
       entry.sodium = scaled.sodium;
+      entry.micros = sanitizeExtraMicros(scaled.micros);
     }
     entry.grams = grams;
     // The last portion the user chose is the next default, edits included.
@@ -2413,18 +2601,18 @@ export interface CustomFoodInput {
   sugar?: number;
   satFat?: number;
   sodium?: number;
+  micros?: ExtraMicros;
   sg?: number;
   sl?: string;
   restrictions?: StoredRestrictions;
 }
 
-export function addCustomFood(input: CustomFoodInput): Food {
-  const micro = {
-    ...(Number.isFinite(input.sugar) && (input.sugar ?? 0) > 0 ? { sugar: Math.max(0, input.sugar!) } : {}),
-    ...(Number.isFinite(input.satFat) && (input.satFat ?? 0) > 0 ? { satFat: Math.max(0, input.satFat!) } : {}),
-    ...(Number.isFinite(input.sodium) && (input.sodium ?? 0) > 0 ? { sodium: Math.max(0, input.sodium!) } : {}),
-  };
-  const food: Food = {
+function buildCustomFood(input: CustomFoodInput): Food {
+  const sugar = optionalNutrient(input.sugar, 1_000);
+  const satFat = optionalNutrient(input.satFat, 1_000);
+  const sodium = optionalNutrient(input.sodium, 100_000);
+  const extra = sanitizeExtraMicros(input.micros);
+  return {
     id: `custom-${uid()}`,
     name: input.name.trim() || 'My food',
     kcal: Math.max(0, input.kcal),
@@ -2432,7 +2620,10 @@ export function addCustomFood(input: CustomFoodInput): Food {
     c: Math.max(0, input.c),
     f: Math.max(0, input.f),
     fiber: Math.max(0, input.fiber),
-    ...micro,
+    ...(sugar !== undefined ? { sugar } : {}),
+    ...(satFat !== undefined ? { satFat } : {}),
+    ...(sodium !== undefined ? { sodium } : {}),
+    ...(extra ? { micros: extra } : {}),
     sg: Math.max(1, Math.min(5_000, Math.round(input.sg ?? 100))),
     sl: input.sl?.trim().slice(0, 40) || '100 g',
     cat: 'snacks',
@@ -2440,10 +2631,43 @@ export function addCustomFood(input: CustomFoodInput): Food {
       ? { restrictions: sanitizeStoredRestrictions(input.restrictions) }
       : {}),
   };
+}
+
+export function addCustomFood(input: CustomFoodInput): Food {
+  const food = buildCustomFood(input);
   state.customFoods.push(food);
   invalidateFoods();
   commit();
   return food;
+}
+
+export interface CustomFoodImportItem {
+  input: CustomFoodInput;
+  /** Optional barcode to link to the new food in the same commit. */
+  code?: string;
+}
+
+/**
+ * Add imported custom foods and link their barcodes in one commit, so a large
+ * product file causes one save and one repaint instead of hundreds.
+ */
+export function importCustomFoods(
+  items: readonly CustomFoodImportItem[]
+): { foods: Food[]; linked: number } {
+  if (!items.length) return { foods: [], linked: 0 };
+  const at = Date.now();
+  const foods = items.map((item) => buildCustomFood(item.input));
+  state.customFoods.push(...foods);
+  let linked = 0;
+  items.forEach((item, index) => {
+    const code = item.code ? normalizeBarcode(item.code) : null;
+    if (!code || state.barcodes.some((link) => link.code === code)) return;
+    state.barcodes.push({ code, foodId: foods[index].id, at: at + index });
+    linked++;
+  });
+  invalidateFoods();
+  commit();
+  return { foods, linked };
 }
 
 export function updateCustomFood(id: string, input: CustomFoodInput): Food | null {
@@ -2455,13 +2679,10 @@ export function updateCustomFood(id: string, input: CustomFoodInput): Food | nul
   food.c = Math.max(0, Math.min(1_000, input.c));
   food.f = Math.max(0, Math.min(1_000, input.f));
   food.fiber = Math.max(0, Math.min(1_000, input.fiber));
-  const micro: Micro = {};
-  if (Number.isFinite(input.sugar) && (input.sugar ?? 0) > 0) micro.sugar = Math.max(0, input.sugar!);
-  if (Number.isFinite(input.satFat) && (input.satFat ?? 0) > 0) micro.satFat = Math.max(0, input.satFat!);
-  if (Number.isFinite(input.sodium) && (input.sodium ?? 0) > 0) micro.sodium = Math.max(0, input.sodium!);
-  food.sugar = micro.sugar;
-  food.satFat = micro.satFat;
-  food.sodium = micro.sodium;
+  food.sugar = optionalNutrient(input.sugar, 1_000);
+  food.satFat = optionalNutrient(input.satFat, 1_000);
+  food.sodium = optionalNutrient(input.sodium, 100_000);
+  food.micros = sanitizeExtraMicros(input.micros);
   food.sg = Math.max(1, Math.min(5_000, Math.round(input.sg ?? 100)));
   food.sl = input.sl?.trim().slice(0, 40) || '100 g';
   food.restrictions = sanitizeStoredRestrictions(input.restrictions);
@@ -2689,6 +2910,12 @@ export function updateProfile(patch: Partial<Profile>, silent = false): void {
 export function setManualTargets(patch: Partial<Targets>): void {
   state.settings.manualTargets = { ...targets(), ...patch };
   state.settings.manual = true;
+  commit({ silent: true });
+}
+
+/** Replace all optional micronutrient targets. An empty object uses references. */
+export function setMicroTargets(next: MicroTargets): void {
+  state.settings.microTargets = sanitizeMicroTargets(next);
   commit({ silent: true });
 }
 
@@ -2979,7 +3206,12 @@ export function mergeState(raw: unknown, dryRun = false): MergeCounts {
   const plan = [...state.plan];
   const planIds = new Set(plan.map((item) => item.id));
   for (const item of incoming.plan) {
-    if (planIds.has(item.id) || !recipeIds.has(item.recipeId)) continue;
+    if (planIds.has(item.id)) continue;
+    const valid = item.recipeId
+      ? recipeIds.has(item.recipeId)
+      : item.foodId !== undefined &&
+        (FOOD_BY_ID.has(item.foodId) || customIds.has(item.foodId));
+    if (!valid) continue;
     planIds.add(item.id);
     plan.push(item);
     other++;

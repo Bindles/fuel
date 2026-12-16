@@ -6,8 +6,8 @@ const draws = new WeakMap<HTMLCanvasElement, Draw>();
 const tracked = new Set<HTMLCanvasElement>();
 let observer: ResizeObserver | null = null;
 
-function ensureObserver(): ResizeObserver {
-  if (!observer) {
+function ensureObserver(): ResizeObserver | null {
+  if (!observer && typeof ResizeObserver !== 'undefined') {
     observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const canvas = entry.target as HTMLCanvasElement;
@@ -39,14 +39,21 @@ function paint(canvas: HTMLCanvasElement, draw: Draw): void {
 export function chart(canvas: HTMLCanvasElement, draw: Draw): void {
   draws.set(canvas, draw);
   tracked.add(canvas);
-  ensureObserver().observe(canvas);
+  ensureObserver()?.observe(canvas);
   requestAnimationFrame(() => paint(canvas, draw));
+}
+
+/** Stop observing one canvas that is about to be replaced or removed. */
+export function releaseChart(canvas: HTMLCanvasElement | null | undefined): void {
+  if (!canvas) return;
+  if (observer) observer.unobserve(canvas);
+  tracked.delete(canvas);
+  draws.delete(canvas);
 }
 
 /** Drop observations for canvases that a view render is about to replace. */
 export function releaseCharts(): void {
-  if (observer) for (const canvas of tracked) observer.unobserve(canvas);
-  tracked.clear();
+  for (const canvas of tracked) releaseChart(canvas);
 }
 
 const LIME = '#c6f24e';
@@ -83,6 +90,11 @@ function withAlpha(hex: string, alpha: number): string {
   if (!match) return `rgba(198,242,78,${alpha})`;
   const value = parseInt(match[1], 16);
   return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
+}
+
+function chartNumber(value: number): string {
+  const rounded = Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
+  return rounded.toLocaleString('en-US', { maximumFractionDigits: 1 });
 }
 
 function roundTop(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
@@ -163,6 +175,102 @@ export function energyChart(canvas: HTMLCanvasElement, points: EnergyPoint[], ta
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
     ctx.fillText(`${Math.round(target)} target`, width, targetY - 4);
+  });
+}
+
+export interface NutrientChartPoint {
+  value?: number;
+  logged: boolean;
+}
+
+/** One nutrient over time, with gaps for missing days and a target or limit line. */
+export function nutrientTrendChart(
+  canvas: HTMLCanvasElement,
+  points: NutrientChartPoint[],
+  target: number,
+  direction: 'goal' | 'limit',
+  unit: string
+): void {
+  chart(canvas, (ctx, width, height) => {
+    if (!points.length) return;
+    const colors = palette();
+    const top = 20;
+    const bottom = height - 6;
+    const usable = bottom - top;
+    const values = points
+      .map((point) => point.value)
+      .filter((value): value is number => typeof value === 'number');
+    const max = Math.max(target > 0 ? target * 1.25 : 0, ...values, 1);
+    const px = (index: number) =>
+      points.length <= 1 ? width / 2 : 3 + (index / (points.length - 1)) * (width - 6);
+    const py = (value: number) => bottom - (Math.max(0, Math.min(max, value)) / max) * usable;
+    const high = (value: number): boolean =>
+      target > 0 && (direction === 'limit' ? value > target : value > target * 1.2);
+
+    // grid
+    ctx.strokeStyle = colors.grid;
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 2; i++) {
+      const y = Math.round(top + (usable / 2) * i) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+
+    // line segments only join adjacent days. A missing day creates a gap.
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (let index = 1; index < points.length; index++) {
+      const previous = points[index - 1].value;
+      const current = points[index].value;
+      if (previous === undefined || current === undefined) continue;
+      ctx.strokeStyle = high(previous) && high(current) ? colors.amber : colors.lime;
+      ctx.beginPath();
+      ctx.moveTo(px(index - 1), py(previous));
+      ctx.lineTo(px(index), py(current));
+      ctx.stroke();
+    }
+
+    // points
+    const radius = points.length > 60 ? 1.6 : 2.2;
+    for (let index = 0; index < points.length; index++) {
+      const value = points[index].value;
+      if (value === undefined) continue;
+      ctx.fillStyle = high(value) ? colors.amber : colors.lime;
+      ctx.beginPath();
+      ctx.arc(px(index), py(value), radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // target or upper-limit line
+    if (target > 0) {
+      const targetY = Math.round(py(target)) + 0.5;
+      ctx.strokeStyle = colors.rule;
+      ctx.setLineDash([3, 4]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, targetY);
+      ctx.lineTo(width, targetY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Axis labels sit in the top margin so a data point can never cover them.
+    ctx.font = FONT;
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = colors.muted;
+    ctx.textAlign = 'left';
+    ctx.fillText(chartNumber(max), 0, 0);
+    if (target > 0) {
+      ctx.fillStyle = colors.text;
+      ctx.textAlign = 'right';
+      const label = `${chartNumber(target)}${unit ? ` ${unit}` : ''} ${
+        direction === 'limit' ? 'limit' : 'target'
+      }`;
+      ctx.fillText(label, width, 0);
+    }
   });
 }
 

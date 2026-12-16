@@ -24,6 +24,7 @@ import {
   foodIndex,
   getState,
   isFavorite,
+  logFoodToDates,
   MEAL_LABEL,
   MEALS,
   favoriteFoods,
@@ -45,7 +46,8 @@ import {
 } from '../../lib/store';
 import { searchFoods } from '../../lib/search';
 import { recipeFood, type Recipe } from '../../lib/recipes';
-import { dayLabel } from '../../lib/date';
+import { dayLabel, todayKey } from '../../lib/date';
+import { dayChipLabel, nextDateKeys, toggleDate } from '../../lib/multi-day';
 import { confirmSheet, icon, must, openSheet, toast } from '../dom';
 import { createRecipeBuilder, type RecipeBuilder } from '../recipe-builder';
 import { openBarcodeLinkSheet } from './barcode-link';
@@ -79,6 +81,8 @@ export function openFoodSheet(options: {
   let category: FoodCategory | null = options.category ?? null;
   let selected: Food | null = editingFood ?? scannedFood;
   let gramsValue = editing?.grams ?? selected?.sg ?? 100;
+  /** New entries can go to the selected day and the six after it. */
+  let logDates: string[] = [date];
   let quickOpen = false;
   let multi = false;
   let scannedCode: string | null = options.barcode ?? null;
@@ -696,6 +700,36 @@ export function openFoodSheet(options: {
       preview.satFat !== undefined ? `${preview.satFat.toFixed(1)} g sat fat` : '',
       preview.sodium !== undefined ? `${Math.round(preview.sodium)} mg sodium` : '',
     ].filter(Boolean);
+    const today = todayKey();
+    const logDays = nextDateKeys(date);
+    const selectedDays = logDates.filter((day) => logDays.includes(day));
+    const defaultDay = selectedDays.length === 1 && selectedDays[0] === date;
+    const confirmText = editing
+      ? 'Save entry'
+      : selectedDays.length === 0
+        ? 'Log'
+        : selectedDays.length === 1
+          ? `Log to ${
+              selectedDays[0] === date && date === today
+                ? 'today'
+                : dayChipLabel(selectedDays[0], today)
+            }`
+          : `Log to ${selectedDays.length} days`;
+    const dayPicker =
+      editing || !selected
+        ? ''
+        : `<p class="section-label">Log to${
+            defaultDay ? '' : '<button class="linkbtn" type="button" data-log-reset>Reset</button>'
+          }</p>
+           <div class="chips chips--wrap" role="group" aria-label="Log to days">
+             ${logDays
+               .map((day) => {
+                 const on = selectedDays.includes(day);
+                 return `<button class="chip ${on ? 'is-on' : ''}" type="button" data-log-date="${day}" aria-pressed="${on}">${dayChipLabel(day, today)}</button>`;
+               })
+               .join('')}
+           </div>
+           <p class="fine fine--dim">Each selected day gets the same portion. Future days count in the diary and budgets.</p>`;
 
     foot.innerHTML = `
       <div class="portion">
@@ -723,10 +757,12 @@ export function openFoodSheet(options: {
             <span>${imperial ? 'oz' : 'g'}</span>
           </label>
         </div>
+        ${dayPicker}
+        ${!editing && selectedDays.length === 0 ? '<p class="fine fine--warn">Pick at least one day.</p>' : ''}
         <div class="portion__actions">
           <button class="iconbtn ${favorite ? 'is-on' : ''}" type="button" id="favorite" aria-label="${favorite ? 'Remove favourite' : 'Add favourite'}" aria-pressed="${favorite}">${icon('star')}</button>
           ${editing ? `<button class="iconbtn iconbtn--danger" type="button" id="delete" aria-label="Delete entry">${icon('trash')}</button>` : ''}
-          <button class="btn btn--primary" type="button" id="confirm">${editing ? 'Save entry' : `Add to ${MEAL_LABEL[meal].toLowerCase()}`}</button>
+          <button class="btn btn--primary" type="button" id="confirm" ${!editing && selectedDays.length === 0 ? 'disabled' : ''}>${confirmText}</button>
         </div>
       </div>`;
 
@@ -735,6 +771,21 @@ export function openFoodSheet(options: {
         gramsValue = Number(button.dataset.grams);
         paintFooter();
       });
+    });
+
+    foot.querySelectorAll<HTMLButtonElement>('[data-log-date]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const day = button.dataset.logDate ?? '';
+        logDates = toggleDate(logDates, day);
+        paintFooter();
+        foot.querySelector<HTMLButtonElement>(`[data-log-date="${day}"]`)?.focus();
+      });
+    });
+
+    foot.querySelector('[data-log-reset]')?.addEventListener('click', () => {
+      logDates = [date];
+      paintFooter();
+      foot.querySelector<HTMLElement>('#confirm')?.focus();
     });
 
     const gramsInput = foot.querySelector<HTMLInputElement>('#grams-input');
@@ -919,10 +970,20 @@ export function openFoodSheet(options: {
       toast('Entry updated');
       return;
     }
-    addFood(selected, gramsValue);
-    selected = null;
-    paintBody();
-    paintFooter();
+    if (!logDates.length) return;
+    const started = performance.now();
+    const added = logFoodToDates(selected, gramsValue, meal, logDates);
+    if (!added.length) return;
+    recordLog(performance.now() - started);
+    const days = added.length;
+    close();
+    toast(days === 1 ? 'Logged' : `Logged to ${days} days`, {
+      label: 'Undo',
+      run: () => {
+        removeEntries(added.map((entry) => entry.id));
+        toast('Log undone');
+      },
+    });
   }
 
   input.addEventListener('input', () => {

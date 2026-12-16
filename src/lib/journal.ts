@@ -1,7 +1,21 @@
 /** Build the portable CSV journal. Kept DOM-free so it can be tested. */
 import { sessionVolume } from '../data/exercises';
 import { toKey } from './date';
+import { EXTRA_MICRO_KEYS, type ExtraMicroKey } from './nutrition';
 import type { AppState } from './store';
+
+const MICRO_COLUMN: Record<ExtraMicroKey, string> = {
+  calcium: 'calcium_mg',
+  iron: 'iron_mg',
+  potassium: 'potassium_mg',
+  magnesium: 'magnesium_mg',
+  zinc: 'zinc_mg',
+  vitaminA: 'vitamin_a_ug',
+  vitaminC: 'vitamin_c_mg',
+  vitaminD: 'vitamin_d_ug',
+  vitaminB12: 'vitamin_b12_ug',
+  folate: 'folate_ug',
+};
 
 function csvCell(value: string | number | undefined): string {
   let text = value === undefined ? '' : String(value);
@@ -28,6 +42,7 @@ export function journalCsv(state: AppState): string {
       'sugar_g',
       'sat_fat_g',
       'sodium_mg',
+      ...EXTRA_MICRO_KEYS.map((key) => MICRO_COLUMN[key]),
     ],
   ];
   for (const entry of state.entries) {
@@ -46,6 +61,7 @@ export function journalCsv(state: AppState): string {
       entry.sugar,
       entry.satFat,
       entry.sodium,
+      ...EXTRA_MICRO_KEYS.map((key) => entry.micros?.[key]),
     ]);
   }
   for (const log of state.weights) rows.push(['weight', log.date, 'Weight', '', '', '', '', '', '', log.kg, 'kg']);
@@ -79,6 +95,12 @@ export function journalCsv(state: AppState): string {
     }
     if (log.sleepHours !== undefined) {
       rows.push(['vital', log.date, 'Sleep', '', '', '', '', '', '', log.sleepHours, 'hours']);
+    }
+    if (log.glucose !== undefined) {
+      rows.push(['vital', log.date, 'Blood glucose', '', '', '', '', '', '', log.glucose, 'mg/dL']);
+    }
+    if (log.ketones !== undefined) {
+      rows.push(['vital', log.date, 'Blood ketones', '', '', '', '', '', '', log.ketones, 'mmol/L']);
     }
   }
   for (const note of state.notes) {

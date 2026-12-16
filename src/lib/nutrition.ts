@@ -76,23 +76,45 @@ export function tdee(profile: Profile): number {
 /** 1 kg of body fat ≈ 7700 kcal. */
 const KCAL_PER_KG_FAT = 7700;
 
+/** The app's calorie intake floor: 1,500 kcal for men, 1,200 kcal for women. */
+export function intakeFloor(profile: Pick<Profile, 'sex'>): number {
+  return profile.sex === 'male' ? 1500 : 1200;
+}
+
+/**
+ * Daily calorie offset implied by the goal and weekly rate: negative for a
+ * loss goal, positive for a gain goal, zero for maintain. Automatic targets
+ * and the adaptive suggestion share this rule so they never drift apart.
+ */
+export function goalRateDelta(profile: Pick<Profile, 'goal' | 'rateKgPerWeek'>): number {
+  if (profile.goal === 'maintain') return 0;
+  const rate = Number.isFinite(profile.rateKgPerWeek) ? Math.abs(profile.rateKgPerWeek) : 0;
+  const dailyDelta = (rate * KCAL_PER_KG_FAT) / 7;
+  return profile.goal === 'lose' ? -dailyDelta : dailyDelta;
+}
+
+/**
+ * Turn a calorie number into a complete target using the same floor,
+ * protein, fat, carbohydrate and fibre rules as automatic targets. Callers
+ * may pass a maxKcal to share the custom-target upper bound.
+ */
+export function targetsForKcal(profile: Profile, kcal: number, maxKcal = Infinity): Targets {
+  const floor = intakeFloor(profile);
+  const bounded = Math.min(maxKcal, Math.max(floor, kcal));
+  const energy = Math.round(Number.isFinite(bounded) ? bounded : floor);
+  const protein = Math.round(profile.weightKg * (profile.goal === 'lose' ? 2 : 1.8));
+  const fat = Math.round(Math.max(profile.weightKg * 0.7, (energy * 0.22) / 9));
+  const carbs = Math.max(40, Math.round((energy - protein * 4 - fat * 9) / 4));
+  const fiber = Math.round((energy / 1000) * 14);
+  return { kcal: energy, protein, carbs, fat, fiber };
+}
+
 /**
  * Automatic targets: energy from TDEE ± goal rate, protein by body weight,
  * fat at a hormonal-health floor, carbohydrate filling the remainder.
  */
 export function autoTargets(profile: Profile): Targets {
-  const direction = profile.goal === 'lose' ? -1 : profile.goal === 'gain' ? 1 : 0;
-  const rate = profile.goal === 'maintain' ? 0 : Math.abs(profile.rateKgPerWeek);
-  const dailyDelta = (rate * KCAL_PER_KG_FAT) / 7;
-  const floor = profile.sex === 'male' ? 1500 : 1200;
-  const energy = Math.round(Math.max(floor, tdee(profile) + direction * dailyDelta));
-
-  const protein = Math.round(profile.weightKg * (profile.goal === 'lose' ? 2 : 1.8));
-  const fat = Math.round(Math.max(profile.weightKg * 0.7, (energy * 0.22) / 9));
-  const carbs = Math.max(40, Math.round((energy - protein * 4 - fat * 9) / 4));
-  const fiber = Math.round((energy / 1000) * 14);
-
-  return { kcal: energy, protein, carbs, fat, fiber };
+  return targetsForKcal(profile, tdee(profile) + goalRateDelta(profile));
 }
 
 export function bmi(profile: Profile): number {
@@ -128,6 +150,58 @@ export interface Micro {
   satFat?: number;
   /** sodium, mg per 100 g */
   sodium?: number;
+  /** Extra vitamins and minerals, present only where a published value exists. */
+  micros?: ExtraMicros;
+}
+
+/**
+ * Additional micronutrients. Units are stable and shown in the UI:
+ * mg for the minerals and vitamin C, µg for vitamin A (RAE), D, B12 and folate (DFE).
+ */
+export const EXTRA_MICRO_KEYS = [
+  'calcium',
+  'iron',
+  'potassium',
+  'magnesium',
+  'zinc',
+  'vitaminA',
+  'vitaminC',
+  'vitaminD',
+  'vitaminB12',
+  'folate',
+] as const;
+
+export type ExtraMicroKey = (typeof EXTRA_MICRO_KEYS)[number];
+export type ExtraMicros = Partial<Record<ExtraMicroKey, number>>;
+
+/** Optional daily goals; a missing key uses the profile reference value. */
+export type MicroTargets = Partial<Record<ExtraMicroKey, number>>;
+
+/** Labels, units and input ceilings shared by the food form and the report. */
+export const EXTRA_MICRO_META: Record<
+  ExtraMicroKey,
+  { label: string; unit: 'mg' | 'µg'; max: number; step: number }
+> = {
+  calcium: { label: 'Calcium', unit: 'mg', max: 5_000, step: 1 },
+  iron: { label: 'Iron', unit: 'mg', max: 100, step: 0.1 },
+  potassium: { label: 'Potassium', unit: 'mg', max: 10_000, step: 1 },
+  magnesium: { label: 'Magnesium', unit: 'mg', max: 2_000, step: 1 },
+  zinc: { label: 'Zinc', unit: 'mg', max: 100, step: 0.1 },
+  vitaminA: { label: 'Vitamin A', unit: 'µg', max: 10_000, step: 1 },
+  vitaminC: { label: 'Vitamin C', unit: 'mg', max: 5_000, step: 0.1 },
+  vitaminD: { label: 'Vitamin D', unit: 'µg', max: 1_000, step: 0.1 },
+  vitaminB12: { label: 'Vitamin B12', unit: 'µg', max: 1_000, step: 0.1 },
+  folate: { label: 'Folate', unit: 'µg', max: 5_000, step: 1 },
+};
+
+/**
+ * One bounds and precision rule for a custom micronutrient target. A value
+ * that rounds to zero is not a target; blank is how the reference is chosen.
+ */
+export function normalizeMicroTarget(key: ExtraMicroKey, raw: unknown): number | undefined {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+  const value = Math.round(Math.min(EXTRA_MICRO_META[key].max, raw) * 100) / 100;
+  return value > 0 ? value : undefined;
 }
 
 export interface Nutrients extends Macro, Micro {}
@@ -285,5 +359,21 @@ function scaleMicrosInto(out: Micro, source: Micro, factor: number): void {
   if (typeof source.sodium === 'number' && Number.isFinite(source.sodium)) {
     out.sodium = Math.round(source.sodium * factor);
   }
+  if (source.micros) {
+    const scaled = scaleExtraMicros(source.micros, factor);
+    if (scaled) out.micros = scaled;
+  }
+}
+
+/** Scale the optional extra micros; an absent value stays absent. */
+export function scaleExtraMicros(source: ExtraMicros, factor: number): ExtraMicros | undefined {
+  let out: ExtraMicros | undefined;
+  for (const key of EXTRA_MICRO_KEYS) {
+    const value = source[key];
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+    out ??= {};
+    out[key] = Math.round(value * factor * 100) / 100;
+  }
+  return out;
 }
 

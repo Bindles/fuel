@@ -62,7 +62,8 @@ export interface ToastAction {
 }
 
 export function toast(message: string, action?: ToastAction): void {
-  if (!toastElement) {
+  if (!toastElement || toastElement.ownerDocument !== document || !toastElement.isConnected) {
+    clearTimeout(toastTimer);
     toastElement = document.createElement('div');
     toastElement.className = 'toast';
     toastElement.setAttribute('role', 'status');

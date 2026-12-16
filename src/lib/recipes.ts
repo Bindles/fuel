@@ -4,7 +4,7 @@
  * Pure functions only — the store owns persistence.
  */
 import type { Food } from '../data/foods';
-import type { Macro } from './nutrition';
+import { EXTRA_MICRO_KEYS, type ExtraMicros, type Macro } from './nutrition';
 
 export interface RecipeIngredient {
   foodId: string;
@@ -30,6 +30,8 @@ export interface RecipeNutrition {
   total: Macro;
   /** rounded per 100 g, ready for a Food */
   per100: Macro;
+  /** per-100 g extra vitamins and minerals, present only where every value is known */
+  microsPer100: ExtraMicros;
 }
 
 function round(value: number, digits: number): number {
@@ -52,6 +54,8 @@ export function recipeNutrition(
   let c = 0;
   let f = 0;
   let fiber = 0;
+  const micros: Partial<Record<(typeof EXTRA_MICRO_KEYS)[number], number>> = {};
+  const microComplete = new Map(EXTRA_MICRO_KEYS.map((key) => [key, true]));
 
   for (const ingredient of recipe.ingredients) {
     const amount = ingredient.grams;
@@ -67,9 +71,27 @@ export function recipeNutrition(
     c += food.c * k;
     f += food.f * k;
     fiber += food.fiber * k;
+    for (const key of EXTRA_MICRO_KEYS) {
+      const value = food.micros?.[key];
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        micros[key] = (micros[key] ?? 0) + value * k;
+      } else {
+        // One ingredient without a value makes the recipe total unknown for
+        // that nutrient, never a lower number that looks complete.
+        microComplete.set(key, false);
+      }
+    }
   }
 
   if (grams <= 0) return null;
+
+  const microsPer100: ExtraMicros = {};
+  for (const key of EXTRA_MICRO_KEYS) {
+    const value = micros[key];
+    if (microComplete.get(key) && typeof value === 'number' && Number.isFinite(value) && value > 0) {
+      microsPer100[key] = round((value / grams) * 100, 2);
+    }
+  }
 
   return {
     grams,
@@ -81,6 +103,7 @@ export function recipeNutrition(
       f: round((f / grams) * 100, 2),
       fiber: round((fiber / grams) * 100, 2),
     },
+    microsPer100,
   };
 }
 
@@ -102,6 +125,7 @@ export function recipeFood(recipe: Recipe, lookup: FoodLookup): Food | null {
     c: nutrition.per100.c,
     f: nutrition.per100.f,
     fiber: nutrition.per100.fiber,
+    ...(Object.keys(nutrition.microsPer100).length ? { micros: nutrition.microsPer100 } : {}),
     sg: Math.max(1, Math.round(servingGrams)),
     sl: servings === 1 ? '1 batch' : '1 serving',
     cat: 'recipes',

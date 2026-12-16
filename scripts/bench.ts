@@ -5,7 +5,9 @@
 import { FOODS } from '../src/data/foods';
 import { buildIndex, searchFoods } from '../src/lib/search';
 import { autoTargets, scaleFood, exerciseBurn, type Profile } from '../src/lib/nutrition';
+import { buildNutrientReport } from '../src/lib/nutrients';
 import { recipeFood, recipeNutrition } from '../src/lib/recipes';
+import type { Entry } from '../src/lib/store';
 
 const profile: Profile = {
   sex: 'male',
@@ -117,6 +119,55 @@ results.push({ name: 'Recipe nutrition (3 ingredients)', value: `${recipeSamples
 const targetSamples = Array.from({ length: 2000 }, () => timed(() => autoTargets(profile), 1));
 targetSamples.sort((a, b) => a - b);
 results.push({ name: 'Target calculation (Mifflin–St Jeor)', value: `${targetSamples[10].toFixed(4)} ms` });
+
+// --- nutrient report -------------------------------------------------------
+const benchEntries: Entry[] = [];
+let benchSeq = 0;
+for (let day = 1; day <= 30; day++) {
+  const date = `2026-11-${String(day).padStart(2, '0')}`;
+  for (let row = 0; row < 500; row++) {
+    benchSeq++;
+    benchEntries.push({
+      id: `bench-${benchSeq}`,
+      date,
+      meal: 'lunch',
+      name: FOODS[benchSeq % FOODS.length].name,
+      kcal: 100,
+      p: 10,
+      c: 10,
+      f: 2,
+      fiber: 2,
+      sugar: 3,
+      satFat: 1,
+      sodium: 50,
+      micros: {
+        calcium: 100,
+        iron: 1,
+        potassium: 300,
+        magnesium: 30,
+        zinc: 1,
+        vitaminA: 50,
+        vitaminC: 10,
+        folate: 40,
+      },
+      at: benchSeq,
+    });
+  }
+}
+const reportOptions = { days: 30 as const, today: '2026-11-30', targets, profile };
+const benchReport = buildNutrientReport(benchEntries, reportOptions);
+check('nutrient report sees every day', benchReport.loggedDays === 30);
+check(
+  'nutrient report keeps daily calcium coverage',
+  benchReport.rows.find((row) => row.key === 'calcium')?.days === 30
+);
+const reportSamples = Array.from({ length: 25 }, () =>
+  timed(() => buildNutrientReport(benchEntries, reportOptions), 1)
+).sort((a, b) => a - b);
+results.push({
+  name: '30-day report (15,000 entries)',
+  value: `${reportSamples[12].toFixed(2)} ms`,
+});
 
 // --- portion scaling -------------------------------------------------------
 const portionSamples = Array.from({ length: 2000 }, () =>

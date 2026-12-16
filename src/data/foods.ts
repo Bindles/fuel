@@ -1,6 +1,8 @@
 /** Food database: a curated starter set of common whole foods, per 100 g. */
 
 import type { StoredRestrictions } from '../lib/coach/types';
+import type { ExtraMicros } from '../lib/nutrition';
+import { EXTRA_MICROS } from './micronutrients';
 
 export type FoodCategory =
   | 'protein'
@@ -31,6 +33,8 @@ export interface Food {
   satFat?: number;
   /** sodium mg per 100 g, where a reference value exists */
   sodium?: number;
+  /** Calcium, iron and the other vitamins and minerals, where a reference value exists. */
+  micros?: ExtraMicros;
   /** grams in the default serving */
   sg: number;
   /** label for the default serving */
@@ -1045,6 +1049,7 @@ export const FOODS: Food[] = ROWS.map(([name, kcalV, p, c, f, fiber, sg, sl, cat
     sl,
     cat,
     ...(micro ? { sugar: micro[0], satFat: micro[1], sodium: micro[2] } : {}),
+    ...(EXTRA_MICROS[id] ? { micros: EXTRA_MICROS[id] } : {}),
     ...(extra ? { portions: extra.map(([label, grams]) => ({ label, grams })) } : {}),
   };
 });
