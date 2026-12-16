@@ -724,6 +724,52 @@ ul {
   text-align: right;
 }
 
+.card__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.nutrient-controls {
+  display: grid;
+  gap: 9px;
+}
+
+.nutrient-controls[hidden] {
+  display: none;
+}
+
+.nutrient-trend {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.nutrient-trend__stats .micro b {
+  font-size: 16px;
+}
+
+.nutrient-trend__stats .micro b i {
+  font-size: 9.5px;
+}
+
+.nutrient-trend__stats .micro small {
+  line-height: 1.3;
+}
+
+.nutrient-trend__coverage {
+  margin-top: -2px;
+}
+
+.chart--nutrient-trend {
+  height: 156px;
+  margin-top: 2px;
+}
+
 /* ================================================================ meals == */
 
 .meal {
@@ -907,6 +953,11 @@ ul {
   margin: 3px 0 10px;
   font-size: 12px;
   color: var(--muted);
+}
+
+.notice--warn {
+  border-left-color: var(--amber);
+  background: var(--surface-2);
 }
 
 /* =============================================================== weight == */
@@ -2738,6 +2789,11 @@ ul {
   border-color: #2b3236;
 }
 
+.choice[aria-pressed="true"] {
+  border-color: var(--lime);
+  background: rgba(198, 242, 78, 0.05);
+}
+
 .choice:active {
   transform: scale(0.99);
 }
@@ -4432,51 +4488,6 @@ ul {
   flex: none;
 }
 
-.scan-result {
-  padding: 8px 0;
-}
-
-.scan-hit {
-  display: grid;
-  justify-items: start;
-  gap: 7px;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background:
-    radial-gradient(280px 140px at 10% 0%, rgba(198, 242, 78, 0.08), transparent 70%),
-    #0b0f10;
-}
-
-.scan-hit__eyebrow {
-  color: var(--dim);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.scan-hit__code {
-  color: var(--lime);
-  font-family: var(--mono);
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-}
-
-.scan-hit__body {
-  padding: 2px 0 8px;
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.scan-hit__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .barcode-note {
   display: flex;
   align-items: center;
@@ -4509,6 +4520,50 @@ ul {
   flex: none;
   margin-left: auto;
   font-size: 11px;
+}
+
+.barcode-note__status {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.barcode-form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.barcode-form .barcode-note {
+  margin: 0 4px;
+}
+
+.barcode-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 4px;
+}
+
+.barcode-form__actions .btn {
+  min-height: 36px;
+}
+
+.barcode-form__status {
+  margin: 0 4px;
+}
+
+.barcode-form__status a {
+  color: var(--lime);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.barcode-form > .fine {
+  margin-left: 4px;
+  margin-right: 4px;
 }
 
 .barcode-existing {
@@ -4983,7 +5038,6 @@ html[data-theme="light"] .tabbar {
   background: rgba(255, 255, 255, 0.94);
 }
 
-html[data-theme="light"] .scan-hit,
 html[data-theme="light"] .barcode-note,
 html[data-theme="light"] .usual__item,
 html[data-theme="light"] .meal__empty {
@@ -5071,7 +5125,6 @@ html[data-theme="light"] .toast {
     background: rgba(255, 255, 255, 0.94);
   }
 
-  html:not([data-theme]) .scan-hit,
   html:not([data-theme]) .barcode-note,
   html:not([data-theme]) .usual__item,
   html:not([data-theme]) .meal__empty {
@@ -5731,4 +5784,159 @@ html[data-theme="light"] .range::-webkit-slider-thumb {
   align-items: center;
   min-height: 36px;
   padding: 6px 2px;
+}
+
+/* Extra label nutrients are optional and stay folded away by default. */
+.more-nutrients {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.more-nutrients summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.more-nutrients[open] summary {
+  margin-bottom: 8px;
+}
+
+/* Progress photos: local-only thumbnails, never uploaded. */
+.photo-form {
+  display: grid;
+  gap: 12px;
+}
+
+.photo-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.photo-card {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.photo-card__view {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.photo-card__view:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: -2px;
+}
+
+.photo-card__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--surface-3);
+}
+
+.photo-view__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  background: var(--surface-3);
+}
+
+.photo-view__note {
+  margin: 12px 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.photo-card__body {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+}
+
+.photo-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.photo-card__date {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.photo-card__meta {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.photo-card__note {
+  margin: 0;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+/* Streak cells add hit and today states to the existing heat strip. */
+.heat__d.is-hit {
+  background: var(--lime);
+}
+
+.heat__d.is-today {
+  outline: 1px solid var(--cyan);
+  outline-offset: 1px;
+}
+
+.streak-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 0 6px;
+}
+
+.streak-hero__num {
+  font-size: 44px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.streak-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 10px;
+  color: var(--dim);
+}
+
+.streak-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.streak-legend .heat__d {
+  display: inline-block;
+  width: 10px;
+  min-width: 10px;
+  height: 10px;
+}
+
+.streak-stats {
+  margin-top: 16px;
+}
+
+@media (max-width: 380px) {
+  .photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
