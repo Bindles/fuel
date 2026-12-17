@@ -19,7 +19,7 @@ No account. No server. No analytics. No spinners. Your diary is local data, not 
   &nbsp;·&nbsp;
   <a href="https://fuel-n81xlm-preview.freebuff.site">Preview build</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/bindlez/fuel">Source</a>
+  <a href="https://github.com/Bindles/fuel">Source</a>
   &nbsp;·&nbsp;
   <a href="docs/guides/using-fuel.md">User guide</a>
   &nbsp;·&nbsp;
