@@ -8,8 +8,17 @@ import {
   type ImportedProduct,
   type ProductImportPlan,
 } from '../../lib/product-import';
+import { EXTRA_MICRO_KEYS, EXTRA_MICRO_META } from '../../lib/nutrition';
 import { getState, importCustomFoods } from '../../lib/store';
 import { icon, must, openSheet, toast } from '../dom';
+
+/** Column summary built from the shared nutrient table so the copy cannot drift. */
+function microColumnsText(): string {
+  return EXTRA_MICRO_KEYS.map((key) => {
+    const meta = EXTRA_MICRO_META[key];
+    return `${meta.label.replace(/ \(B\d\)$/, '')} (${meta.unit})`;
+  }).join(', ');
+}
 
 function blank(value: number): string {
   return value === 1 ? '' : 's';
@@ -47,7 +56,7 @@ export function openProductImportSheet(options: { onImported?: () => void } = {}
       </label>
       <div class="notice">
         <p class="notice__title">Accepted columns</p>
-        <p class="notice__body">Required: <b>name, kcal, protein, carbs, fat</b>. Optional: brand, barcode, serving_grams (default 100), serving_label, fiber (default 0), sugar, sat_fat, sodium, calcium, iron, potassium, magnesium, zinc, vitamin_a, vitamin_c, vitamin_d, vitamin_b12, folate. Values are per serving; weights are in g; sodium, calcium, iron, potassium, magnesium, zinc and vitamin C are in mg; and vitamins A, D and B12 and folate are in µg. A kJ energy value is converted to kcal. Fuel converts every value to per 100 g using serving_grams.</p>
+        <p class="notice__body">Required: <b>name, kcal, protein, carbs, fat</b>. Optional: brand, barcode, serving_grams (default 100), serving_label, fiber (default 0), sugar, sat_fat, sodium, plus ${EXTRA_MICRO_KEYS.length} extra vitamins and minerals: ${microColumnsText()}. Values are per serving; weights are in g. Nutrient columns use the unit in brackets; a bare column name uses that unit. A kJ energy value is converted to kcal. Fuel converts every value to per 100 g using serving_grams.</p>
       </div>
       <p class="fine fine--dim">CSV needs a header row. JSON accepts an array of objects or { "products": [...] } with the same field names. Keep barcodes as strings in JSON so leading zeros stay. Up to ${MAX_PRODUCT_ROWS} rows and 2 MB. A barcode must pass its GTIN check digit. Duplicate barcodes, and custom foods with the same name and serving size, are skipped; starter foods are never overwritten.</p>
       <div id="product-status" aria-live="polite">

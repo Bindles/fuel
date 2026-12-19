@@ -107,6 +107,32 @@ describe('referenceIntakes', () => {
     expect(teen.calcium.value).toBe(1300);
   });
 
+  test('gives the added label nutrients adult references adjusted by sex and age', () => {
+    const woman = referenceIntakes(profile);
+    expect(woman.phosphorus).toMatchObject({ value: 700, unit: 'mg' });
+    expect(woman.copper).toMatchObject({ value: 0.9, unit: 'mg' });
+    expect(woman.manganese).toMatchObject({ value: 1.8, unit: 'mg' });
+    expect(woman.selenium).toMatchObject({ value: 55, unit: 'µg' });
+    expect(woman.vitaminE).toMatchObject({ value: 15, unit: 'mg' });
+    expect(woman.vitaminK).toMatchObject({ value: 90, unit: 'µg' });
+    expect(woman.thiamin).toMatchObject({ value: 1.1, unit: 'mg' });
+    expect(woman.riboflavin).toMatchObject({ value: 1.1, unit: 'mg' });
+    expect(woman.niacin).toMatchObject({ value: 14, unit: 'mg' });
+    expect(woman.vitaminB6).toMatchObject({ value: 1.3, unit: 'mg' });
+
+    const man = referenceIntakes({ ...profile, sex: 'male', age: 35 });
+    expect(man.manganese.value).toBe(2.3);
+    expect(man.vitaminK.value).toBe(120);
+    expect(man.thiamin.value).toBe(1.2);
+    expect(man.riboflavin.value).toBe(1.3);
+    expect(man.niacin.value).toBe(16);
+
+    const olderWoman = referenceIntakes({ ...profile, age: 60 });
+    expect(olderWoman.vitaminB6.value).toBe(1.5);
+    const olderMan = referenceIntakes({ ...profile, sex: 'male', age: 60 });
+    expect(olderMan.vitaminB6.value).toBe(1.7);
+  });
+
   test('marks sugars, saturated fat and sodium as upper limits', () => {
     const reference = referenceIntakes(profile);
     expect(reference.sugar.direction).toBe('limit');
@@ -318,7 +344,7 @@ describe('micronutrient density score', () => {
     expect(report.density.available).toBe(true);
     expect(report.density.score).toBe(67);
     expect(report.density.nutrients).toBe(3);
-    expect(report.density.nutrientsTotal).toBe(10);
+    expect(report.density.nutrientsTotal).toBe(20);
     expect(report.density.loggedDays).toBe(3);
     expect(report.density.avgKcal).toBe(2000);
     expect(report.density.parts.map((part) => part.key)).toEqual(['calcium', 'iron', 'vitaminC']);

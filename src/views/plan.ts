@@ -14,6 +14,7 @@ import {
 import { icon, toast } from '../ui/dom';
 import { openFoodSheet } from '../ui/sheets/food';
 import { openPlanSheet } from '../ui/sheets/plan';
+import { openPlanWeeksSheet } from '../ui/sheets/plan-weeks';
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const SHOP_KEY = 'fuel.shopping.v1';
@@ -71,6 +72,10 @@ export function renderPlan(host: HTMLElement, date: string, go: (date: string) =
         </div>
       </div>
     </header>
+
+    <div class="row row--wrap">
+      <button class="btn btn--ghost btn--sm" type="button" data-open-weeks>${icon('copy', 15)} Saved weeks</button>
+    </div>
 
     <div class="weekstrip" role="group" aria-label="Choose a day">
       ${days
@@ -147,6 +152,9 @@ export function renderPlan(host: HTMLElement, date: string, go: (date: string) =
 
   host.querySelectorAll<HTMLButtonElement>('[data-day]').forEach((button) => {
     button.addEventListener('click', () => go(button.dataset.day ?? date));
+  });
+  host.querySelector('[data-open-weeks]')?.addEventListener('click', () => {
+    openPlanWeeksSheet({ weekStart });
   });
   host.querySelector('[data-prev-week]')?.addEventListener('click', () => go(addDays(weekStart, -7)));
   host.querySelector('[data-next-week]')?.addEventListener('click', () => go(addDays(weekStart, 7)));

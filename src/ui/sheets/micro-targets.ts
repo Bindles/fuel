@@ -12,7 +12,7 @@ import { icon, must, openSheet, toast } from '../dom';
 const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
 /**
- * Optional daily targets for the ten extra micronutrients. Blank means the
+ * Optional daily targets for the twenty extra micronutrients. Blank means the
  * age/sex reference; the reference stays visible as a placeholder and hint.
  */
 export function openMicroTargetSheet(onSaved?: () => void): void {

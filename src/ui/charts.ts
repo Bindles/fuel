@@ -279,7 +279,11 @@ export interface WeightPoint {
   y: number;
 }
 
-export function weightChart(canvas: HTMLCanvasElement, points: WeightPoint[]): void {
+export function weightChart(
+  canvas: HTMLCanvasElement,
+  points: WeightPoint[],
+  options?: { goal?: number; unit?: string }
+): void {
   chart(canvas, (ctx, width, height) => {
     if (!points.length) return;
     const colors = palette();
@@ -287,8 +291,12 @@ export function weightChart(canvas: HTMLCanvasElement, points: WeightPoint[]): v
     const bottom = height - 14;
     const usable = bottom - top;
     const values = points.map((p) => p.y);
-    let min = Math.min(...values);
-    let max = Math.max(...values);
+    const goal = options?.goal;
+    const hasGoal = typeof goal === 'number' && Number.isFinite(goal);
+    // A goal line joins the scale so it always sits inside the plotted range.
+    const scale = hasGoal ? [...values, goal] : values;
+    let min = Math.min(...scale);
+    let max = Math.max(...scale);
     if (max - min < 0.6) {
       min -= 0.4;
       max += 0.4;
@@ -313,6 +321,19 @@ export function weightChart(canvas: HTMLCanvasElement, points: WeightPoint[]): v
 
     const lastX = px(points[points.length - 1].x);
     const lastY = py(points[points.length - 1].y);
+
+    // goal line: dashed, drawn under the series
+    if (hasGoal && goal !== undefined) {
+      const goalY = Math.round(py(goal)) + 0.5;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = colors.muted;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, goalY);
+      ctx.lineTo(width, goalY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     // area
     const gradient = ctx.createLinearGradient(0, top, 0, bottom);
@@ -365,5 +386,17 @@ export function weightChart(canvas: HTMLCanvasElement, points: WeightPoint[]): v
     ctx.fillText(max.toFixed(1), 0, 0);
     ctx.textBaseline = 'bottom';
     ctx.fillText(min.toFixed(1), 0, height);
+    if (hasGoal && goal !== undefined) {
+      // Label the line on the right, above it unless it sits at the top edge.
+      const goalY = py(goal);
+      const above = goalY > top + 12;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = above ? 'bottom' : 'top';
+      ctx.fillText(
+        `Goal ${goal.toFixed(1)}${options?.unit ? ` ${options.unit}` : ''}`,
+        width,
+        above ? goalY - 3 : goalY + 3
+      );
+    }
   });
 }

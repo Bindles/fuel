@@ -684,6 +684,66 @@ describe('goal projection', () => {
   });
 });
 
+test('the CSV journal carries the added label nutrient columns', () => {
+  hydrate({
+    entries: [
+      {
+        id: 'e1',
+        date: '2026-12-01',
+        meal: 'lunch',
+        name: 'Seed mix',
+        kcal: 200,
+        p: 7,
+        c: 12,
+        f: 14,
+        fiber: 3,
+        micros: {
+          phosphorus: 300,
+          copper: 0.4,
+          manganese: 1.2,
+          selenium: 20,
+          vitaminE: 6,
+          vitaminK: 35,
+          thiamin: 0.4,
+          riboflavin: 0.2,
+          niacin: 3,
+          vitaminB6: 0.5,
+          calcium: 0,
+        },
+        at: 1,
+      },
+    ],
+  });
+  const csv = journalCsv(getState());
+  const lines = csv.split('\n');
+  const headers = lines[0].split(',');
+  const cells = lines[1].split(',');
+  const cell = (name: string): string => cells[headers.indexOf(name)] ?? 'missing';
+  expect(headers).toContain('phosphorus_mg');
+  expect(headers).toContain('copper_mg');
+  expect(headers).toContain('manganese_mg');
+  expect(headers).toContain('selenium_ug');
+  expect(headers).toContain('vitamin_e_mg');
+  expect(headers).toContain('vitamin_k_ug');
+  expect(headers).toContain('thiamin_mg');
+  expect(headers).toContain('riboflavin_mg');
+  expect(headers).toContain('niacin_mg');
+  expect(headers).toContain('vitamin_b6_mg');
+  expect(cell('phosphorus_mg')).toBe('300');
+  expect(cell('copper_mg')).toBe('0.4');
+  expect(cell('manganese_mg')).toBe('1.2');
+  expect(cell('selenium_ug')).toBe('20');
+  expect(cell('vitamin_e_mg')).toBe('6');
+  expect(cell('vitamin_k_ug')).toBe('35');
+  expect(cell('thiamin_mg')).toBe('0.4');
+  expect(cell('riboflavin_mg')).toBe('0.2');
+  expect(cell('niacin_mg')).toBe('3');
+  expect(cell('vitamin_b6_mg')).toBe('0.5');
+  // An explicit zero is written; a missing value stays blank.
+  expect(cell('calcium_mg')).toBe('0');
+  expect(cell('folate_ug')).toBe('');
+});
+
 test('flush the test journal', () => {
   flush();
   expect(true).toBe(true);

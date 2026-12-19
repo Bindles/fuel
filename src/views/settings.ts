@@ -1012,7 +1012,7 @@ export function renderSettings(host: HTMLElement): void {
 
     <section class="card" aria-label="Micronutrient targets">
       <div class="card__head"><h2 class="card__title">Micronutrient targets</h2><span class="card__meta">${microSummary}</span></div>
-      <p class="fine">Optional daily goals for the ten extra vitamins and minerals in the nutrient report. A blank field uses the reference for your age and sex.</p>
+      <p class="fine">Optional daily goals for the ${EXTRA_MICRO_KEYS.length} extra vitamins and minerals in the nutrient report. A blank field uses the reference for your age and sex.</p>
       <button class="btn btn--ghost btn--block" type="button" id="micro-targets">${icon('sliders', 16)} ${customMicroCount ? 'Edit micronutrient targets' : 'Set micronutrient targets'}</button>
     </section>
 

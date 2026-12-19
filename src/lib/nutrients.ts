@@ -62,7 +62,7 @@ export interface NutrientSource {
 export const DENSITY_KCAL_BASIS = 2000;
 /** A score needs at least this many logged days so one day cannot set it. */
 export const DENSITY_MIN_LOGGED_DAYS = 3;
-/** A score needs at least this many of the ten extra nutrients with a value. */
+/** A score needs at least this many of the twenty extra nutrients with a value. */
 export const DENSITY_MIN_NUTRIENTS = 3;
 
 export interface NutrientDensityPart {
@@ -198,6 +198,9 @@ export function referenceIntakes(
   const iron = teen ? (female ? 15 : 11) : female && profile.age <= 50 ? 18 : 8;
   const magnesium = teen ? (female ? 360 : 410) : female ? 310 : profile.age >= 31 ? 420 : 400;
   const zinc = teen ? (female ? 9 : 11) : female ? 8 : 11;
+  const older = profile.age >= 51;
+  // Adult US RDA/AI values. Teen profiles keep the adult value for the newer
+  // nutrients; age and sex adjust manganese, vitamin K and B6.
 
   const reference: Record<string, ReferenceIntake> = {
     kcal: { value: auto.kcal, unit: 'kcal', direction: 'goal' },
@@ -216,10 +219,20 @@ export function referenceIntakes(
     potassium: { value: female ? 2600 : 3400, unit: 'mg', direction: 'goal' },
     magnesium: { value: magnesium, unit: 'mg', direction: 'goal' },
     zinc: { value: zinc, unit: 'mg', direction: 'goal' },
+    phosphorus: { value: 700, unit: 'mg', direction: 'goal' },
+    copper: { value: 0.9, unit: 'mg', direction: 'goal' },
+    manganese: { value: female ? 1.8 : 2.3, unit: 'mg', direction: 'goal' },
+    selenium: { value: 55, unit: 'µg', direction: 'goal' },
     vitaminA: { value: female ? 700 : 900, unit: 'µg', direction: 'goal' },
     vitaminC: { value: teen ? (female ? 65 : 75) : female ? 75 : 90, unit: 'mg', direction: 'goal' },
     // 15 µg is the adult reference through age 70; older adults need 20 µg.
     vitaminD: { value: profile.age >= 71 ? 20 : 15, unit: 'µg', direction: 'goal' },
+    vitaminE: { value: 15, unit: 'mg', direction: 'goal' },
+    vitaminK: { value: female ? 90 : 120, unit: 'µg', direction: 'goal' },
+    thiamin: { value: female ? 1.1 : 1.2, unit: 'mg', direction: 'goal' },
+    riboflavin: { value: female ? 1.1 : 1.3, unit: 'mg', direction: 'goal' },
+    niacin: { value: female ? 14 : 16, unit: 'mg', direction: 'goal' },
+    vitaminB6: { value: older ? (female ? 1.5 : 1.7) : 1.3, unit: 'mg', direction: 'goal' },
     vitaminB12: { value: 2.4, unit: 'µg', direction: 'goal' },
     folate: { value: 400, unit: 'µg', direction: 'goal' },
   };
@@ -275,7 +288,7 @@ function amountFor(entry: Entry, key: NutrientKey): number | undefined {
  * Micronutrient-density score from report rows. Pure and separate from the UI so
  * the formula can be tested directly.
  *
- * For each of the ten extra vitamins and minerals that has a value and a daily
+ * For each of the twenty extra vitamins and minerals that has a value and a daily
  * target (custom or reference), percent = min(100, average / target /
  * (average energy / 2,000 kcal) * 100). The score is the rounded mean of those
  * capped percentages. Missing nutrients are excluded, never counted as zero;

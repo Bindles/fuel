@@ -193,18 +193,20 @@ Use **New custom food** when a label does not match the starter table. Enter per
 per-100 g values; Fuel converts between them and keeps the result on the device. Custom foods
 appear in search, can be used in recipes and plates, and are included in JSON backups.
 
-The custom-food editor can also store sodium, total sugars, saturated fat and ten label
-nutrients: calcium, iron, potassium, magnesium, zinc, vitamins A, C, D and B12, and folate.
-Values are entered per serving and converted to per 100 g. A blank field stays unknown; a
-typed 0 is kept as a real zero.
+The custom-food editor can also store sodium, total sugars, saturated fat and twenty label
+nutrients: calcium, iron, potassium, magnesium, zinc, phosphorus, copper, manganese,
+selenium, vitamins A, C, D, E, K, thiamin, riboflavin, niacin, vitamin B6 and B12, and
+folate. Values are entered per serving and converted to per 100 g. A blank field stays
+unknown; a typed 0 is kept as a real zero.
 
 To add several packaged foods or menu items at once, use **Settings → Data → Import
 products**. It reads a local CSV or JSON file (up to 500 rows and 2 MB). Required columns are
 `name`, `kcal`, `protein`, `carbs` and `fat`; optional columns are `brand`, `barcode`,
 `serving_grams` (default 100), `serving_label`, `fiber` (default 0), `sugar`, `sat_fat`,
-`sodium` and the ten extra micronutrients. Values are per serving and are saved per 100 g;
-weights are in g; sodium, calcium, iron, potassium, magnesium, zinc and vitamin C are in mg; and vitamins A, D and B12 and folate are in
-µg. A kJ energy value is converted to kcal. A blank optional value stays unknown and a typed
+`sodium` and the twenty extra micronutrients. Values are per serving and are saved per 100 g;
+weights are in g; sodium, calcium, iron, potassium, magnesium, zinc, phosphorus, copper,
+manganese, vitamin C, vitamin E, thiamin, riboflavin, niacin and vitamin B6 are in mg; and
+selenium, vitamins A, D, K and B12 and folate are in µg. A kJ energy value is converted to kcal. A blank optional value stays unknown and a typed
 0 stays a real zero. A barcode must pass its GTIN check digit. The sheet previews ready rows,
 duplicates and skipped rows before writing. Duplicate barcodes and custom foods with the
 same name and serving size are skipped; starter foods are never overwritten. The file stays
@@ -297,6 +299,23 @@ A planned meal can be removed or changed. If a recipe is deleted, dangling plan 
 cleaned up rather than left pointing at nothing; a missing planned food is skipped safely.
 Plans saved before single-food planning still load.
 
+### Saved weeks
+
+**Saved weeks** (beside the week strip in Plan) keeps named copies of a planned week:
+
+1. Pick a week and add meals as usual.
+2. Open **Saved weeks**, name it and choose **Save this week**. The week is stored by
+   weekday, Monday to Sunday, and is refused when the shown week has no planned meals.
+3. Go to another week and choose **Apply** on a saved week. Its meals land on the same
+   weekdays. Apply adds to an empty week; when the target week already has planned meals,
+   Fuel asks whether to **Add to week** or **Replace week**. Replace clears only that week's
+   plan. Diary entries already logged are never touched.
+
+A saved week is a copy, not a live link: editing the plan or the saved week later does not
+change the other. Items whose recipe or food has been deleted are skipped on apply. Deleting
+a saved week asks first and can be undone from the toast. The list keeps the 50 most
+recently used weeks, newest first.
+
 ---
 
 ## Training
@@ -348,6 +367,27 @@ training burn from the relevant day; food entries are not affected.
 To edit a routine, open it from Train. You can change its exercises, order and target sets.
 The routine keeps its id and last-used time.
 
+### Programmes
+
+A programme puts your saved routines on chosen weekdays for a set number of weeks.
+
+1. In Train, open **Programme → Build programme** (or **Manage programmes**).
+2. Name it, choose a start week and a length from 1 to 52 weeks, then pick a routine for
+   each weekday you train. At least one routine day is required.
+3. Save it. A new programme becomes the active one and the start date snaps back to the
+   Monday of its week.
+
+The Train card then shows the active programme's week, sessions done out of the total, a
+progress bar and this week's planned days. Each planned day has **Start**, which opens that
+day's routine; a planned day later in the week starts today, and a past day keeps its date.
+A day is marked done only when a workout saved on that exact date came from the planned
+routine. Free workouts, a different routine, or a session logged on another date do not
+count. Sessions logged before the programme starts do not count either.
+
+Only one programme is active at a time. **Manage programmes** lets you edit one, stop it,
+make another active, or delete it after a confirmation. Deleting a routine removes its
+planned days from every programme, and a programme left with no days is removed.
+
 ---
 
 ## Progress
@@ -389,11 +429,21 @@ arithmetic. There is no model and no upload.
 ### Energy, weight and body
 
 The energy chart shows food-only bars against the target line. The weight card shows the trend
-line and weekly rate; a single weigh-in is not enough to claim a trend. Measurements and
-vitals are optional check-ins for waist, hips, chest, arm, thigh, body fat, resting heart
-rate, blood pressure, sleep, blood glucose and blood ketones. A ketone reading of 0.0 is kept
-as a real value. Glucose and ketones are typed values or come from a health CSV import, not a
-meter or wearable connection.
+line and weekly rate; a single weigh-in is not enough to claim a trend. With a goal weight
+set in your profile, the chart adds a dashed goal line with its label, and a progress line
+says what percent of the way you are from your earliest weigh-in on record to the goal and
+how much weight is still to go. At or past the goal, it says the goal is reached or passed.
+Without a goal weight, no progress line appears.
+
+Measurements and vitals are optional check-ins for waist, hips, chest, arm, thigh, body fat,
+resting heart rate, blood pressure, sleep, blood glucose and blood ketones. Each measurement
+tile shows its latest value and the change over the last 30 days, from the earliest reading
+inside that window to the latest; with one reading it says so, and with none in the window it
+says so. Chips pick a measurement field that has data, and a line chart shows it over the
+last 90 days with the first and last date and a plain-language change line. The body-fat
+tile in Vitals shows the same 30-day change. A ketone reading of 0.0 is kept as a real value.
+Glucose and ketones are typed values or come from a health CSV import, not a meter or
+wearable connection.
 
 ### Nutrients
 
@@ -403,12 +453,12 @@ carry that value. A reference intake, a coverage count and top food sources sit 
 number. A reference intake or your own custom target sits in that line. Sources are vitamins and
 minerals, ranked by their total share of a target day across the report. A blank row means no
 logged food carried the value; it is not zero. Total sugars are shown without a daily
-reference, because the common 50 g figure is for added sugar. The ten extra nutrients cover
-295 of the 448 starter foods, and the sheet says so. **Set micronutrient targets** opens the
-same editor from the report.
+reference, because the common 50 g figure is for added sugar. The twenty extra nutrients
+cover 311 of the 448 starter foods, and the sheet says so. **Set micronutrient targets**
+opens the same editor from the report.
 
 The report also shows a **micronutrient density** score out of 100 when the range has at least
-3 logged days and at least 3 of the ten vitamins and minerals have values. For each nutrient
+3 logged days and at least 3 of the twenty vitamins and minerals have values. For each nutrient
 with a value, it averages the days carrying that nutrient, divides by the target (custom or
 reference), scales to a 2,000 kcal day, caps at 100%, and averages the results. Missing
 nutrients are excluded, never counted as zero. Sodium, sugars and saturated fat are not
@@ -481,9 +531,10 @@ manual fields remain editable.
 
 ### Micronutrient targets
 
-**Micronutrient targets** sets an optional daily goal for each of the ten extra vitamins and
-minerals: calcium, iron, potassium, magnesium, zinc, vitamins A, C, D and B12, and folate. Leave
-a field blank to use the reference for your age and sex; the form shows that reference as a
+**Micronutrient targets** sets an optional daily goal for each of the twenty extra vitamins
+and minerals: calcium, iron, potassium, magnesium, zinc, phosphorus, copper, manganese,
+selenium, vitamins A, C, D, E, K, thiamin, riboflavin, niacin, vitamin B6 and B12, and
+folate. Leave a field blank to use the reference for your age and sex; the form shows that reference as a
 placeholder and hint. A saved custom target replaces only its own reference. The nutrient
 report labels it **custom target** and uses it for the percentage, tone and top-source ranking.
 **Use all reference values** clears every custom target. These are daily goals, not medical
@@ -711,17 +762,20 @@ on one, try the main flows and report what is missing.
   barcode can search Open Food Facts; custom foods and quick calories cover labels.
 - There is no cloud sync or multi-device account. JSON export/import is the bridge.
 - Automatic folder backup needs `showDirectoryPicker` (Chromium). iPhone Safari and Firefox
-  use **Save backup** instead. The folder picker, iPhone share sheet, Firefox download and a
-  two-tab run are **UNVERIFIED** on real devices; see the
+  use **Save backup** instead. The folder picker, two tabs, iPhone share sheet, Firefox
+  download, progress photos, camera scan and photo decode, reload persistence and print are
+  **UNVERIFIED** on real devices; see the
   [real-device check plan](development.md#real-device-checks).
 - Encrypted backups cannot be recovered without the passphrase. Manual **Save backup** and
   **Export JSON** are not encrypted.
 - Automatic backup keeps one file per day. **Clean old backups** keeps 30 days plus monthly
   copies; it never removes safety copies.
-- Meal planning covers one week; recipes and single foods can be planned, logged by day and
-  added to the shopping list. There is no repeating weekly plan or reminder.
-- Sodium, sugars and saturated fat cover 337 of the 448 starter foods. The ten extra vitamins
-  and minerals cover 295; 153 starter foods have no extra values. Custom foods and product
+- Meal planning is a week at a time; recipes and single foods can be planned, logged by day
+  and added to the shopping list, and a saved week can be applied to another week. Nothing
+  repeats automatically and there are no reminders.
+- Sodium, sugars and saturated fat cover 337 of the 448 starter foods. The twenty extra
+  vitamins and minerals cover 311; 137 starter foods have no extra values, and biotin,
+  pantothenic acid, choline, iodine and chloride are not tracked. Custom foods and product
   import can add these values from a label or file. Unknown is shown as unknown, never zero;
   it is not a full label database.
 - Product import is local file import, not a hosted branded or restaurant-menu catalog.
@@ -730,7 +784,8 @@ on one, try the main flows and report what is missing.
   when site data is cleared.
 - Blood glucose and ketones are manual values or come from a health CSV import. There is no
   meter, CGM, wearable or HealthKit connection.
-- Strength is sets, reps and load; there is no periodised programme builder or exercise media.
+- Strength is sets, reps and load. A programme schedules saved routines on weekdays for 1–52
+  weeks; there are no per-set progression tables and no exercise media.
 - Vitals are manual; there is no wearable or HealthKit sync.
 - The food coach is deliberately conservative and is not medical advice.
 - Fuel is a PWA, not a native binary. Install works from Chrome and Safari; there is no App

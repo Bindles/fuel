@@ -485,7 +485,15 @@ export function openStrengthSheet(options?: {
       close();
       return;
     }
-    const saved = addStrengthSession({ date, name, minutes, exercises });
+    // A workout started from a routine keeps that link so a programme day can
+    // be marked done; a free log or a repeat has no routine link.
+    const saved = addStrengthSession({
+      date,
+      name,
+      minutes,
+      exercises,
+      ...(routine ? { templateId: routine.id } : {}),
+    });
     if (!saved) {
       toast('Add at least one set with reps');
       return;

@@ -34,9 +34,19 @@ const NUTRIENT_IDS: Record<string, keyof ExtraMicros> = {
   '1092': 'potassium',
   '1090': 'magnesium',
   '1095': 'zinc',
+  '1091': 'phosphorus',
+  '1098': 'copper',
+  '1101': 'manganese',
+  '1103': 'selenium',
   '1106': 'vitaminA',
   '1162': 'vitaminC',
   '1114': 'vitaminD',
+  '1109': 'vitaminE',
+  '1185': 'vitaminK',
+  '1165': 'thiamin',
+  '1166': 'riboflavin',
+  '1167': 'niacin',
+  '1175': 'vitaminB6',
   '1178': 'vitaminB12',
   '1190': 'folate',
 };
@@ -199,7 +209,10 @@ function extraValues(values: Record<string, number | undefined>): ExtraMicros {
   for (const key of EXTRA_MICRO_KEYS) {
     const value = values[key];
     if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) continue;
-    extra[key] = Math.round(value * 100) / 100;
+    // A trace amount that rounds to 0.00 is unknown, not a published zero.
+    const rounded = Math.round(value * 100) / 100;
+    if (rounded <= 0) continue;
+    extra[key] = rounded;
   }
   return extra;
 }
@@ -291,6 +304,24 @@ const MANUAL: Record<string, ManualMatch> = {
   'ice-lolly': { fdcId: '168813', description: 'Frozen novelties, ice type, pop', note: 'frozen ice pop; matching sugar and sodium' },
   'oven-chips': { fdcId: '170118', description: 'Potatoes, french fried, all types, salt not added in processing, frozen, oven-heated', note: 'frozen oven-heated fries, no added salt; matching sugar, sat fat and sodium' },
   'chicken-goujons': { fdcId: '173346', description: 'Chicken tenders, breaded, frozen, prepared', note: 'frozen breaded chicken tenders (goujons); close macros' },
+  // Labels added in the 2.4.0 pass. Each row was checked against its exact
+  // source description, closest common food and macro distance.
+  'sesame-oil': { fdcId: '171016', description: 'Oil, sesame, salad or cooking', note: 'exact sesame oil row' },
+  'canola-oil': { fdcId: '172336', description: 'Oil, canola', note: 'exact canola oil row' },
+  'apple-juice': { fdcId: '173933', description: 'Apple juice, canned or bottled, unsweetened, without added ascorbic acid', note: 'plain unsweetened apple juice without added vitamin C; replaces the earlier block' },
+  'tuna-canned-in-oil': { fdcId: '173708', description: 'Fish, tuna, light, canned in oil, drained solids', note: 'light tuna canned in oil, drained; replaces the earlier block' },
+  'hamburger': { fdcId: '170694', description: 'Fast foods, hamburger; single, regular patty; with condiments', note: 'generic fast-food hamburger with condiments; close macros and fingerprint' },
+  'cheeseburger': { fdcId: '170691', description: 'Fast foods, cheeseburger; single, regular patty, with condiments', note: 'generic fast-food cheeseburger with condiments; close macros and fingerprint' },
+  'beef-taco': { fdcId: '170689', description: 'Fast foods, taco with beef, cheese and lettuce, hard shell', note: 'generic hard-shell beef taco; close macros' },
+  'burrito': { fdcId: '173278', description: 'Fast foods, burrito, with beans, cheese, and beef', note: 'generic beef and bean burrito; close macros' },
+  'nachos': { fdcId: '170291', description: 'Fast foods, nachos, with cheese', note: 'nachos with cheese; matching sugar, sat fat and sodium, close macros' },
+  'quesadilla': { fdcId: '170765', description: 'Fast foods, quesadilla, with chicken', note: 'chicken quesadilla row; close macros and match to the generic entry' },
+  'rotisserie-chicken': { fdcId: '171123', description: 'Chicken, broilers or fryers, rotisserie, original seasoning, breast, meat and skin, cooked', note: 'rotisserie breast with skin; closest generic row for the mixed rotisserie entry' },
+  'gravy': { fdcId: '171568', description: 'Gravy, turkey, canned, ready-to-serve', note: 'canned turkey gravy; generic gravy fallback, close macros' },
+  'weetabix': { fdcId: '169040', description: 'Cereals ready-to-eat, WEETABIX whole grain cereal', note: 'the named Weetabix row; close macros' },
+  'burger-bun': { fdcId: '172796', description: 'Rolls, hamburger or hotdog, plain', note: 'plain hamburger bun; matching sodium and close macros' },
+  'hot-dog-bun': { fdcId: '172796', description: 'Rolls, hamburger or hotdog, plain', note: 'plain hot dog bun; matching sodium and close macros' },
+  'wholemeal-tortilla': { fdcId: '174081', description: 'Tortillas, ready-to-bake or -fry, whole wheat', note: 'whole-wheat tortilla; matching sodium, sugar and sat fat, close macros' },
 };
 
 function main(): void {
@@ -314,13 +345,11 @@ function main(): void {
   // A few rows pass the score while describing a different food. Drop those
   // rather than publish a confidently wrong number.
   const blocked: Record<string, string> = {
-    'apple-juice': 'USDA row is babyfood apple and peach juice, not plain apple juice',
     'bran-flakes': 'only branded bran flakes fit; the generic food stays unknown',
     'kefir': 'only a branded Lifeway row fits; generic kefir stays unknown',
     'sausage-pork': 'USDA raw Italian sausage has different macros and form',
     'sparkling-water': 'USDA rows are branded mineral water, not plain sparkling water',
     'sweet-potato-mashed': 'only canned sweet potato fits; mashed sweet potato stays unknown',
-    'tuna-canned-in-oil': 'USDA white or light tuna in oil disagrees with the starter macros',
   };
   // Where two rows are equally defensible, use the common product the starter
   // food describes. The substring must match the USDA description exactly.

@@ -255,11 +255,13 @@ describe('sodium, sugars and saturated fat', () => {
     const header = lines[0].split(',');
     expect(header).toContain('sugar_g');
     expect(header).toContain('calcium_mg');
-    expect(header).toHaveLength(24);
-    expect(lines[1].split(',')).toHaveLength(24);
-    expect(lines[2].split(',')).toHaveLength(24);
-    expect(lines[1].split(',')[14]).toBe('123');
-    expect(lines[2].split(',')[14]).toBe('');
+    const calciumColumn = header.indexOf('calcium_mg');
+    expect(calciumColumn).toBeGreaterThan(13);
+    expect(header).toHaveLength(34);
+    expect(lines[1].split(',')).toHaveLength(34);
+    expect(lines[2].split(',')).toHaveLength(34);
+    expect(lines[1].split(',')[calciumColumn]).toBe('123');
+    expect(lines[2].split(',')[calciumColumn]).toBe('');
     expect(lines[1]).toContain('300');
   });
 });

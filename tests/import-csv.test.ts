@@ -219,4 +219,39 @@ describe('importing into the diary', () => {
     expect(result).toEqual({ added: 1, skipped: 0 });
     expect(getState().entries).toHaveLength(4);
   });
+
+  test('reads the added label nutrient columns, their aliases and explicit zeros', () => {
+    const csv = [
+      'Date,Meal,Food,Calories,Protein,Carbs,Fat,Phosphorus (mg),Copper (mg),Manganese (mg),Selenium (µg),Vitamin E (mg),Vitamin K (µg),Thiamine (mg),Riboflavin (mg),Niacin (mg),Vitamin B6 (mg)',
+      '2026-01-02,Snack,Seed mix,200,7,12,14,300,0.4,1.2,20,6,35,0.4,0.2,3,0.5',
+      '2026-01-02,Snack,Water,0,0,0,0,0,0,0,0,0,0,0,0,0,0',
+    ].join('\n');
+    const result = parseDiaryCsv(csv, { today: TODAY });
+    expect(result.rejected).toBe(0);
+    expect(result.rows[0].micros).toEqual({
+      phosphorus: 300,
+      copper: 0.4,
+      manganese: 1.2,
+      selenium: 20,
+      vitaminE: 6,
+      vitaminK: 35,
+      thiamin: 0.4,
+      riboflavin: 0.2,
+      niacin: 3,
+      vitaminB6: 0.5,
+    });
+    // Explicit zeros survive; the ten keys are all present.
+    expect(result.rows[1].micros).toEqual({
+      phosphorus: 0,
+      copper: 0,
+      manganese: 0,
+      selenium: 0,
+      vitaminE: 0,
+      vitaminK: 0,
+      thiamin: 0,
+      riboflavin: 0,
+      niacin: 0,
+      vitaminB6: 0,
+    });
+  });
 });

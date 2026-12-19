@@ -5,13 +5,78 @@ cache name is derived from the build, so every deploy gets its own cache without
 
 This changelog starts at 2.1.1; earlier tags are available in git history.
 
-## Unreleased — three-month roadmap wave
+## 2.4.0 — 2026-12-19
+
+The four cards in the [v2.4.0 product spec](docs/spec.md) and the completed
+[three-month roadmap wave](docs/roadmap.md), all local-first: no account, server or
+background network call. The stored state and backup `version` stays **3**; every new field
+is optional and older saves load.
+
+### Added — product spec cards
+
+- **Fuller micronutrient coverage.** The extra micronutrient set grows from 10 to **20**:
+  phosphorus, copper, manganese, selenium, vitamins E and K, thiamin, riboflavin, niacin and
+  vitamin B6 join the original ten. The generated USDA SR Legacy map grows from 295 to
+  **311 of 448** starter foods after 16 reviewed manual rows (oils, apple juice, canned tuna
+  in oil, burgers, burritos, nachos, quesadilla, rotisserie chicken, gravy and breads).
+  Apple juice and canned tuna in oil are unblocked; bran flakes, kefir, pork sausage,
+  sparkling water and mashed sweet potato stay blocked. Trace values that round to 0.00 are
+  skipped. Reference intakes, custom targets, label and product import aliases, tracker CSV
+  columns, journal columns, the report, the trend and the density score use all 20.
+  Biotin, pantothenic acid, choline, iodine and chloride stay out of scope.
+- **Saved weeks.** Plan gains **Saved weeks**: save the shown Monday–Sunday week of planned
+  meals as a named week, then apply any saved week to another calendar week. Apply adds to
+  an empty week; when the target week already has planned meals, Fuel asks whether to add
+  to them or replace that week's plan (replace clears only that week), and diary entries
+  are never touched. Items whose recipe or food has gone are skipped, a deleted week can be
+  undone, and the list keeps the 50 most recently used weeks.
+- **Training programme builder.** Train gains **Programme**: build a 1–52 week plan from saved
+  routines, one per weekday, with a start week that snaps to its Monday. The active
+  programme shows its week, sessions done, a progress bar and this week's planned days, each
+  with **Start**; a workout saved on that date from the planned routine marks the day done
+  (`StrengthSession.templateId`). One programme is active at a time; programmes can be
+  edited, stopped, reactivated or deleted, and deleting a routine removes its planned days
+  (and a programme left with none).
+- **Body and progress depth.** With a goal weight set, the weight chart draws a dashed goal
+  line with a label inside the plotted range, and Progress states the percent of the way
+  from the earliest weigh-in on record to the goal and the weight still to go, or that the
+  goal is reached or passed. Each measurement tile shows the latest value and its 30-day
+  change; the Measurements card has chips for fields with data and a 90-day line chart with
+  the first and last date and a plain-language change line. The Vitals card shows the
+  body-fat 30-day change. No new data is stored for these views.
+
+### Fixed — 2.4.0
+
+- A clean mirror written by 2.3.0 is migrated on warm start instead of adopted, so saved
+  weeks and programmes exist before Plan or Train first opens; malformed saved weeks or
+  programmes also fall back to migration. The audit pass also added the missing programme
+  form styles, an Add-or-Replace choice when a saved week lands on a planned week, and goal
+  progress from all-history weigh-ins.
+
+### Verification — 2.4.0
+
+- `bun test`: 646 pass, 0 fail, 14,583 `expect()` calls across 53 files.
+- `npx tsc --noEmit`: clean.
+- `npm run build`: clean; 336 modules transformed. Startup JS is 251.19 kB (73.41 kB gzip);
+  CSS is 76.79 kB (14.27 kB gzip); the progress chunk is 74.19 kB (22.32 kB gzip), settings
+  is 86.00 kB (24.56 kB gzip), train is 49.90 kB (14.24 kB gzip), plan is 17.75 kB
+  (5.58 kB gzip), foods is 20.07 kB (6.68 kB gzip), micro-targets is 8.80 kB (3.53 kB gzip)
+  and scan is 6.88 kB (2.93 kB gzip). Whole `dist` is 1,219,791 bytes (1,219.8 KB): installed
+  core 765,441 bytes (765.4 KB) plus optional scanner 454,350 bytes (454.4 KB).
+- `bun run bench`: all checks pass.
+- Real-device checks (folder picker, two tabs, iPhone share sheet, Firefox download,
+  progress photos, camera scan and photo decode, reload persistence, print) remain
+  **UNVERIFIED**; the steps and pass/fail criteria are in
+  [docs/guides/development.md](docs/guides/development.md#real-device-checks). No real-device
+  result is claimed.
+
+### Three-month roadmap wave
 
 The six cards and release gate in [`docs/roadmap.md`](docs/roadmap.md), all local-first.
 Planned meals gain an optional single-food reference; older recipe-only plans migrate and
 keep loading.
 
-### Added
+#### Added
 
 - **Local product and menu import.** **Settings → Data → Import products** reads a local CSV
   or JSON file of packaged foods or menu items and adds them as custom foods. Values are per
@@ -41,7 +106,7 @@ keep loading.
   fields on that date, bad or partial rows are rejected, and zero ketones stay real. Ready
   rows apply in one commit.
 
-### Changed
+#### Changed
 
 - The Settings Data card lists **Import products** and **Import health CSV** beside the
   diary CSV import, and its copy describes all three imports.
@@ -51,7 +116,7 @@ keep loading.
   the new features, measured sizes and updated coverage.
 - README data model, architecture map and test list include the new modules and test files.
 
-### Fixed
+#### Fixed
 
 - Imported product and custom-food values of zero for sugar, saturated fat, sodium or an
   extra micronutrient are kept as real zeros instead of being dropped; blank fields still
@@ -67,9 +132,9 @@ keep loading.
 - The product import sheet now lists vitamin C in mg, and the health import's unused header
   metadata was removed.
 
-### Verification
+#### Verification (roadmap wave pass)
 
-- `bun test`: 580 pass, 0 fail, 8,296 assertions across 50 files.
+- `bun test`: 580 pass, 0 fail, 8,296 assertions across 50 files (before the 2.4.0 cards).
 - `npx tsc --noEmit`: clean.
 - `npm run build`: clean; 332 modules transformed. Startup JS is 203.91 kB (63.51 kB gzip);
   CSS is 76.30 kB (14.17 kB gzip); the progress chunk is 69.31 kB (20.80 kB gzip), settings

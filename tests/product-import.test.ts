@@ -428,3 +428,55 @@ describe('product import sheet', () => {
     expect(document.querySelector<HTMLButtonElement>('#product-import')?.disabled).toBe(true);
   });
 });
+
+describe('added label nutrient columns', () => {
+  test('reads the ten new columns with aliases and converts them per 100 g', () => {
+    const csv = [
+      'name,serving_grams,kcal,protein,carbs,fat,phosphorus,copper,manganese,selenium,vitamin_e,vitamin_k,thiamin,riboflavin,niacin,vitamin_b6',
+      'Fortified flakes,50,180,6,30,2,150,0.3,1,10,3 mg,20,0.5,0.4,5,0.6',
+    ].join('\n');
+    const parsed = parseProductFile(csv, { filename: 'label.csv' });
+    expect(parsed.rejected).toBeEmpty();
+    expect(parsed.rows[0].input.micros).toEqual({
+      phosphorus: 300,
+      copper: 0.6,
+      manganese: 2,
+      selenium: 20,
+      vitaminE: 6,
+      vitaminK: 40,
+      thiamin: 1,
+      riboflavin: 0.8,
+      niacin: 10,
+      vitaminB6: 1.2,
+    });
+    // B-vitamin aliases also work and an explicit zero stays real.
+    const aliased = parseProductFile(
+      'name,kcal,protein,carbs,fat,vitamin_b1,vitamin_b2,vitamin_b3,vitamin_b_6\nBread,250,8,45,3,0,0.2,2,0',
+      { filename: 'bread.csv' }
+    );
+    expect(aliased.rows[0].input.micros).toEqual({
+      thiamin: 0,
+      riboflavin: 0.2,
+      niacin: 2,
+      vitaminB6: 0,
+    });
+    // Values above the per-100 g ceiling for a new column are rejected the same way.
+    const tooHigh = parseProductFile(
+      'name,kcal,protein,carbs,fat,selenium\nBar,200,5,20,8,99999',
+      { filename: 'bar.csv' }
+    );
+    expect(tooHigh.rejected).toHaveLength(1);
+    expect(tooHigh.rejected[0].reason).toContain('Selenium');
+  });
+
+  test('the import sheet lists the new columns in its accepted-columns copy', () => {
+    openProductImportSheet();
+    const copy = document.querySelector('.notice__body')?.textContent ?? '';
+    expect(copy).toContain('Phosphorus (mg)');
+    expect(copy).toContain('Selenium (µg)');
+    expect(copy).toContain('Vitamin E (mg)');
+    expect(copy).toContain('Thiamin (mg)');
+    expect(copy).toContain('Vitamin B6 (mg)');
+    expect(copy).toContain('20 extra vitamins and minerals');
+  });
+});

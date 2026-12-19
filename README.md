@@ -10,7 +10,7 @@ byte of your data on your own device. Installable from the browser on Android an
 <p align="center"><em>Today: one ring for the energy budget, macros below it, and up to three realistic food suggestions that fit what is left.</em></p>
 
 One build, one codebase: a PWA rather than two native binaries. That choice is what makes
-it possible to be roughly **268× smaller** than MyFitnessPal's installed app.
+it possible to be roughly **252× smaller** than MyFitnessPal's installed app.
 
 No account. No server. No analytics. No spinners. Your diary is local data, not a feed.
 
@@ -30,43 +30,49 @@ No account. No server. No analytics. No spinners. Your diary is local data, not 
 
 | Item | Detail |
 | --- | --- |
-| **Status** | v2.3.0 is live on both sites since 2026-12-11. |
+| **Status** | v2.4.0 is tagged in the repository (2026-12-19). The public sites still host v2.3.0 until the next deploy; real-device checks remain **UNVERIFIED**. |
 | **Stack** | Vite 7, strict TypeScript, vanilla DOM and IndexedDB |
 | **Data** | Local only: no account, server, analytics or cloud sync |
 | **License** | [MIT](LICENSE) |
 
-## What's new in 2.3.0
+## What's new in 2.4.0
 
-v2.3.0 is live. It adds four features: in-place editing of saved workouts and routines,
-automatic local backup, equipment-aware strength logging and per-exercise history. The full
-list is below; the [changelog](CHANGELOG.md) has the release notes.
+v2.4.0 is tagged. It ships the four cards from the [v2.4.0 product spec](docs/spec.md) on
+top of the completed [roadmap wave](docs/roadmap.md), all local-first:
 
-### Unreleased on `main`
+- **Fuller micronutrient coverage** — the extra set grows from 10 to 20 nutrients: phosphorus,
+  copper, manganese, selenium, vitamins E and K, thiamin, riboflavin, niacin and vitamin B6
+  join the original ten. The USDA map grows from 295 to **311 of 448** starter foods.
+  Reference intakes, custom targets, label and product import, tracker CSV import and the
+  journal, the report and the density score all use the 20 nutrients.
+- **Saved weeks** — **Plan → Saved weeks** saves the shown Monday–Sunday plan as a named week,
+  then applies it to any calendar week. Apply adds to an empty week; when the target week
+  already has planned meals, Fuel asks whether to add them or replace that week's plan.
+  Diary entries are never touched, a removed week can be undone, and a week's items land on
+  the same weekdays.
+- **Training programme builder** — **Train → Programme** schedules saved routines on chosen
+  weekdays for 1–52 weeks. The active programme shows its week, a session progress bar and
+  this week's planned days with **Start**; a workout saved on that date from the planned
+  routine marks the day done. One programme is active at a time; programmes can be edited,
+  stopped, reactivated or deleted.
+- **Body and progress depth** — with a goal weight set, the weight chart draws a dashed goal
+  line and Progress states the percent of the way from the earliest weigh-in on record to the
+  goal and the weight still to go, or that the goal is reached or passed. Each measurement
+  tile shows its 30-day change, the Measurements card has metric chips and a 90-day chart,
+  and the body-fat tile shows its 30-day change.
 
-A backup and data-safety pass is on local `main` but not pushed or deployed. Automatic backups are
-now read back and shown as **Verified** with time, size and entry count; Today warns when a
-backup fails, is paused, is locked or is 3+ days stale; Erase and Replace write a verified
-safety copy first when a folder is connected; Settings can restore from the folder and clean
-old files; **Save backup** uses the phone share sheet; a file another tab writes after this
-tab last checked is not overwritten, even when the tab reloads and waits at the browser
-permission prompt; and automatic backups can be encrypted with a passphrase kept in memory for
-the visit. A barcode capture pass is also on local `main`: an unknown scan opens the custom-food
-form with the barcode attached, and saving links the code locally. An optional Open Food
-Facts lookup can fill the label values for review; it sends only the barcode. The full notes
-are in the [changelog](CHANGELOG.md).
-
-A three-month roadmap wave is also on local `main`: local product and menu import from CSV or
-JSON, 54 more starter foods with extra micronutrients (295 of 448), a transparent
-micronutrient-density score, an adaptive target suggestion from observed maintenance,
-single-food meal planning, and a local health CSV import for weight and vitals. An audit pass
-kept explicit zero label values, converted kJ energy to kcal, saved each import in one store
-commit, shared one CSV parser and moved Plan's food search onto the same typo-tolerant index
-as Log food. The task list is in [docs/roadmap.md](docs/roadmap.md); the full notes are in
-the [changelog](CHANGELOG.md).
+The roadmap wave is in the same release: local product and menu import from CSV or JSON, a
+transparent micronutrient-density score, an adaptive target suggestion from observed
+maintenance, single-food meal planning and a local health CSV import for weight and vitals.
+The earlier 2.3.0 release added in-place editing of saved workouts and routines, automatic
+local backup, equipment-aware strength logging and per-exercise history. Real-device checks
+remain **UNVERIFIED**; their steps are in the
+[development guide](docs/guides/development.md#real-device-checks). The full notes are in the
+[changelog](CHANGELOG.md).
 
 ## Contents
 
-- [What's new in 2.3.0](#whats-new-in-230)
+- [What's new in 2.4.0](#whats-new-in-240)
 - [What it does](#what-it-does)
 - [Backup and data safety](#backup-and-data-safety)
 - [Screens](#screens)
@@ -150,6 +156,11 @@ the [changelog](CHANGELOG.md).
   only when the minutes change. Open a saved routine and change its exercises, order or target
   sets; its id and last-used time stay. An empty edit is refused; zero-rep sets are dropped
   when valid sets remain.
+- **Training programme** — build a 1–52 week programme from your routines, one per weekday,
+  starting on the Monday of its start week. The active programme shows its week, sessions done
+  and this week's planned days with **Start**; a workout saved on a planned date from that
+  routine marks the day done. One programme is active at a time, and deleting a routine
+  removes its planned days (and a programme left with none).
 - **Plate maths and warm-ups** — barbell exercises have a panel that rounds a target down to
   plates you can load and shows the per-side stack, the shortfall when the rack cannot hit the
   number, and a 40/60/80% warm-up ramp at 5/3/1 reps. Dumbbell loads are labelled total kg;
@@ -165,13 +176,19 @@ the [changelog](CHANGELOG.md).
   the exercise’s primary muscle, so the number is a floor, not an estimate of secondary work.
 - **Meal planning** — plan recipes and single foods across a seven-day strip, log a whole day
   at once, and get a shopping list that aggregates recipe ingredients and single-food grams
-  for the week.
-- **Vitals** — optional body fat, resting heart rate, blood pressure, sleep, blood glucose
-  and blood ketones check-ins in Progress, with latest values and history beside the body
-  measurements. These are manual values, not a meter or wearable connection.
+  for the week. **Saved weeks** keeps named copies of a planned week and applies one to any
+  calendar week, on the same weekdays, adding to or replacing that week's plan without
+  touching the diary.
+- **Vitals and measurements** — optional waist, hips, chest, arm, thigh, body fat, resting
+  heart rate, blood pressure, sleep, blood glucose and blood ketones check-ins in Progress.
+  Weight shows a dashed goal line and a progress line when a goal weight is set; each
+  measurement tile and the body-fat tile show a 30-day change, and the Measurements card has
+  metric chips with a 90-day chart. These are manual values, not a meter or wearable
+  connection.
 - **Micronutrients** — sodium, total sugars and saturated fat for 337 of the 448 starter foods,
-  plus calcium, iron, potassium, magnesium, zinc, vitamins A, C, D and B12, and folate for 295.
-  Optional fields on custom foods, 13 extra CSV columns, a 7- or 30-day report with averages,
+  plus calcium, iron, potassium, magnesium, zinc, phosphorus, copper, manganese, selenium,
+  vitamins A, C, D, E, K, thiamin, riboflavin, niacin, vitamin B6 and B12, and folate for 311.
+  Optional fields on custom foods, 23 extra CSV columns, a 7- or 30-day report with averages,
   reference or custom per-nutrient targets, coverage, top sources and a transparent
   micronutrient-density score, and a 30- or 90-day single-nutrient trend with a target line and
   honest gaps. Only foods with a value count; unknown is shown as unknown, never zero.
@@ -188,7 +205,7 @@ the [changelog](CHANGELOG.md).
   fills only an empty field on that date. Ready rows apply in one commit. Nothing is
   uploaded and no wearable is connected.
 - **Micronutrient density score** — the nutrient report shows a score out of 100 with its
-  formula and coverage beside it. It scores the ten extra vitamins and minerals on a
+  formula and coverage beside it. It scores the twenty extra vitamins and minerals on a
   2,000 kcal scale, caps each at 100%, excludes missing nutrients and waits for at least
   3 logged days and 3 nutrients with data.
 - **Adaptive target suggestion** — when the maintenance estimate exists and the current
@@ -424,7 +441,7 @@ the measurements that disappointed me, and the parts that remain unverified.
 
 | Decision | Effect |
 | --- | --- |
-| No UI framework, no virtual DOM | 203.1 KB startup JS before compression (63.2 KB gzip) |
+| No UI framework, no virtual DOM | 251.2 KB startup JS before compression (73.4 KB gzip) |
 | Route and sheet splitting | Plan/Train/Progress/Settings and every sheet load on demand; Today stays eager |
 | No webfonts, no UI images, no icon font | first paint needs no extra requests |
 | In-memory state, write-behind IndexedDB | a log action never waits for disk |
@@ -432,16 +449,18 @@ the measurements that disappointed me, and the parts that remain unverified.
 | Two-letter bucketed search with a widening fallback | **0.008 ms** over 448 foods; **0.12 ms** over a synthetic 10,000-food index |
 | Derived recipe nutrition, cached per food set | 0.0002 ms for a three-ingredient recipe |
 | Canvas charts at device pixel ratio | no chart library, redraw only on resize |
-| Hand-written CSS, one file | 76.3 KB before compression (14.2 KB gzip) |
+| Hand-written CSS, one file | 76.8 KB before compression (14.3 KB gzip) |
 | Lazy 1D barcode decoder | 454 KB / 117 KB gzip, fetched only without BarcodeDetector, on the first scanner use |
 | Static build + service worker | instant launch and offline use after the first visit |
 
-The backup pass adds an 18.05 KB (6.47 KB gzip) lazy module. The current main entry is
-203.91 KB (63.51 KB gzip); the Settings chunk is 84.54 KB (24.23 KB gzip), the Progress
-chunk is 69.31 KB (20.80 KB gzip), the Plan chunk is 12.30 KB (4.12 KB gzip), the scan chunk
-is 6.88 KB (2.93 KB gzip), the foods chunk is 20.07 KB (6.68 KB gzip), and the
-micronutrient-target sheet is 8.27 KB (3.41 KB gzip). The split baseline below is kept for
-comparison; the launch and memory timings remain from the 2.3.0 split.
+The v2.4.0 main entry is 251.19 KB (73.41 KB gzip) and the CSS is 76.79 KB (14.27 KB
+gzip); the Settings chunk is 86.00 KB (24.56 KB gzip), the Progress chunk is 74.19 KB
+(22.32 KB gzip), the Train chunk is 49.90 KB (14.24 KB gzip), the Plan chunk is
+17.75 KB (5.58 KB gzip), the scan chunk is 6.88 KB (2.93 KB gzip), the foods chunk is
+20.07 KB (6.68 KB gzip), and the micronutrient-target sheet is 8.80 KB (3.53 KB gzip).
+The installed offline core is 765.4 KB and the whole build is 1,219.8 KB, including the
+optional 454.4 KB barcode decoder. The launch and memory timings remain from the 2.3.0
+split.
 
 Measured on the development machine with `npm run bench` (Bun 1.4, Windows):
 
@@ -480,10 +499,10 @@ about 22 to 75 ms before and after, because browser and service-worker startup i
 fixed share and only about 18 ms is app work (evaluate the bundle, read the mirror, hydrate,
 build the screen). This is a byte and parse reduction, not a measured 2.5× launch speedup.
 
-Nor did the split halve installed bytes: the core was 446 KB before and is 693.9 KB now,
+Nor did the split halve installed bytes: the core was 446 KB before and is 765.4 KB now,
 because every lazy screen is still cached once it has been visited. The win is startup parse
 and first paint, not total install. The 454 KB barcode decoder remains outside the install,
-so the offline core is 60% of the build. Memory did not halve either: on the
+so the offline core is 63% of the build. Memory did not halve either: on the
 4,380-entry benchmark the JS heap stayed in the same 4–8 MB range before and after, with the
 entries dominating. These are spot measurements on this machine, not a promised range. The
 repeat launch never waits for the database: the mirror is read synchronously and IndexedDB
@@ -499,13 +518,13 @@ Store listings and install analyzers, December 2026:
 | MyFitnessPal, installed (Bitrise Size Analyzer) | 307.6 MB |
 | Cronometer, iOS App Store listing | 164.9 MB |
 | Cronometer, Android listing | 96 MB |
-| **Fuel, entire production build** | **1,148.2 KB** (installed core 693.9 KB + optional lazy scanner 454.4 KB) |
+| **Fuel, entire production build** | **1,219.8 KB** (installed core 765.4 KB + optional lazy scanner 454.4 KB) |
 
-The whole app — HTML, CSS, JS, five icons, manifest and service worker — is just over one
-megabyte. The **installed offline core is 693.9 KB, 60% of the build**: every screen works
-offline once the cache has installed, while the 454 KB barcode decoder is left out until the
-first camera scan. Against MyFitnessPal's installed size the whole build is roughly **268×**
-less storage; the compressed first load is about **78 KB**, plus **117 KB** only on the first
+The whole app — HTML, CSS, JS, five icons, manifest and service worker — is 1,219.8 KB.
+The **installed offline core is 765.4 KB, 63% of the build**: every screen works offline once
+the cache has installed, while the 454 KB barcode decoder is left out until the first camera
+scan. Against MyFitnessPal's installed size the whole build is roughly **252×** less
+storage; the compressed first load is about **88 KB**, plus **117 KB** only on the first
 camera scan in a browser without BarcodeDetector. The built-output test caps the installed core at
 1,000,000 bytes and the optional barcode decoder at 500,000 bytes; the full build is larger
 than 1 MB because it contains both.
@@ -554,7 +573,7 @@ start yourself.
 npm install
 npm run dev -- --host 127.0.0.1   # http://127.0.0.1:5173
 npm run build                     # type-check, then production build into dist/
-npm test                          # 580 unit tests (Bun test runner)
+npm test                          # 646 unit tests (Bun test runner)
 npm run bench                     # engine benchmark (needs Bun)
 npm run icons                     # regenerate PWA icons
 ```
@@ -621,7 +640,9 @@ src/lib/photos.ts         IndexedDB progress photos, downscale and encode
 src/lib/streaks.ts        current, best and monthly logging streaks
 src/lib/multi-day.ts      next-seven-days window and multi-select helpers
 src/ui/sheets/nutrients.ts full nutrient report sheet
-src/ui/sheets/micro-targets.ts optional daily targets for the ten extra nutrients
+src/ui/sheets/micro-targets.ts optional daily targets for the twenty extra nutrients
+src/ui/sheets/plan-weeks.ts saved weeks sheet
+src/ui/sheets/programme.ts programme builder sheet
 src/ui/sheets/goals.ts    goal preset picker
 src/ui/sheets/photos.ts   local progress photo gallery
 src/ui/sheets/streaks.ts  streak heat strip and stats
@@ -667,6 +688,8 @@ src/lib/perf.ts            real latency samples for the diagnostics panel
 src/lib/install.ts         install prompt capture and standalone detection
 src/lib/trend.ts           pure weight-trend maths with a two-weigh-in rule
 src/lib/volume.ts          muscle mapping and weekly set totals (pure)
+src/lib/programme.ts       programme status, week progress and day marks (pure)
+src/lib/body-progress.ts   30-day body changes and goal progress (pure)
 src/data/foods.ts          448-item curated food database, per 100 g, with household portions
 src/data/foodRestrictions.ts curated tags and the single/composite coverage gate
 src/data/activities.ts     MET table
@@ -684,6 +707,9 @@ tests/plan-any-food.test.ts single-food plans, migration, logging, shopping list
 tests/adaptive-target.test.ts adaptive target thresholds, floors and goal directions
 tests/health-import.test.ts health CSV parsing, units, ranges, existing-data merge and batch saves
 tests/food-form.test.ts     custom-food label form blank versus explicit-zero fields
+tests/plan-weeks.test.ts   saved weeks: save, apply, replace, skip, undo, cap, migration, merge, sheet
+tests/programme.test.ts    programme status, builder store, migration, merge, sheet and Train card
+tests/body-progress.test.ts body-change windows, goal progress, goal line chart and Progress view
 tests/plates.test.ts       plate rounding, shortfall and warm-up ramps in three racks
 tests/routines.test.ts     routine save, copy independence, rename, recency, delete and merge
 tests/scan.test.ts         barcode validation, scanner fallback and media mocks
@@ -720,7 +746,7 @@ Exercise         { id, name, group, equipment: barbell | dumbbell | cable | mach
 Entry            { id, date, meal, name, foodId?, grams?, kcal, p, c, f, fiber,
                    sugar?, satFat?, sodium?, at }
 Workout          { id, date, name, minutes, kcal }
-StrengthSession  { id, date, name, minutes, kcal, exercises: [{ id, name, sets: [{ reps, kg }] }], at }
+StrengthSession  { id, date, name, minutes, kcal, exercises: [{ id, name, sets: [{ reps, kg }] }], templateId?, at }
 StrengthTemplate { id, name, exercises: [{ id, name, sets: [{ reps, kg }] }], createdAt, at }
 Weight           { date, kg, profileBefore? }
 Water            { date, ml }
@@ -729,6 +755,8 @@ Measurement      { date, waist?, hips?, chest?, arm?, thigh? }
 VitalLog         { date, bodyFat?, restingHr?, systolic?, diastolic?, sleepHours? }
 DailyNote        { date, text, at }
 PlannedMeal      { id, date, meal, recipeId?, foodId?, servings }
+PlanWeek         { id, name, items: [{ day, meal, recipeId?, foodId?, servings }], createdAt, at }
+Programme        { id, name, start, weeks, days: [{ weekday, routineId }], active, createdAt, at }
 Recipe           { id, name, servings, ingredients: [{ foodId, grams }], createdAt,
                    restrictionTrust?: 'complete' | 'unknown' }
 Plate            { id, name, items: [{ name, foodId?, grams?, kcal, p, c, f, fiber,
@@ -738,8 +766,8 @@ Settings         { profile, manual, manualTargets, microTargets, habits: { water
                    exerciseCredit, mealSplit, budgetMode }, coach: { status, restrictions,
                    medicalCaution, overrides, review?: { week, code, decision, basis? } } }
 State            { version, entries, workouts, weights, water, fasts, strength, templates,
-                   measurements, vitals, notes, plan, barcodes, plates, favorites,
-                   customFoods, recipes, portions, lastExportAt, settings, onboarded }
+                   programmes, measurements, vitals, notes, plan, planWeeks, barcodes, plates,
+                   favorites, customFoods, recipes, portions, lastExportAt, settings, onboarded }
 ```
 
 Dates are local-time `YYYY-MM-DD` keys, so "today" means the user's today. Macros and known
@@ -763,16 +791,16 @@ portion are derived on read, so every future log follows the ingredient values.
 - Estimated 1RM uses Epley (`kg × (1 + reps/30)`), with a single rep returned as the weight
   itself rather than adding a fictional 3%.
 - Sodium, sugars and saturated fat use USDA FoodData Central SR Legacy reference values per
-  100 g for 337 of the 448 starter foods. The ten extra nutrients use the same source and a
+  100 g for 337 of the 448 starter foods. The twenty extra nutrients use the same source and a
   reviewed name-plus-macro match, with explicit source rows for common foods and composites,
-  for 295 of 448. Rows are matched to the SR Legacy
+  for 311 of 448. Rows are matched to the SR Legacy
   description, so a preparation with no defensible row stays unknown rather than borrowing
   another food's numbers; each nutrient is divided by the days carrying that nutrient, and the
   UI states how many entries carried data. The generator blocks known bad matches instead of
   publishing a confident wrong value.
 - Maintenance estimate: average logged intake minus the energy implied by the weight trend,
   shown only after 10 logged days and two weigh-ins spanning at least a week in 28 days.
-- Micronutrient-density score: for each of the ten extra vitamins and minerals with a value
+- Micronutrient-density score: for each of the twenty extra vitamins and minerals with a value
   and target, take the daily average over the days carrying it, divide by the target, scale to
   a 2,000 kcal day with `min(100, (avg / target) / (avgKcal / 2000) × 100)`, then average the
   capped values. It shows only with at least 3 logged days and at least 3 nutrients with data;
@@ -818,20 +846,25 @@ manual export is the fallback. Clearing site data deletes everything.
   uses two-character prefix buckets, so a
   much larger local table still scans a sliver; a million-row catalog would want a real
   trigram/trie index and a paged UI.
-- **Meal planning covers one week.** Recipes and single foods can be planned, logged by day
-  and added to the shopping list; there is no repeating weekly plan or reminder.
+- **Meal planning is a week at a time.** Recipes and single foods can be planned, logged by
+  day and added to the shopping list, and a saved week can be applied to another week. Nothing
+  repeats automatically and there are no reminders.
 - **Micros are partial.** Sodium, total sugars and saturated fat cover 337 of the 448
-  starter foods. Calcium, iron, potassium, magnesium, zinc, vitamins A, C, D and B12, and
-  folate cover 295; 153 starter foods have no extra values. Composite dishes, regional items
-  and branded products without a defensible USDA match stay unknown. Coverage is shown with
-  the average, and the density score uses only those ten nutrients with data. The full label
-  panel is not included; custom foods and product import can add the values provided.
+  starter foods. The twenty extra vitamins and minerals (calcium, iron, potassium, magnesium,
+  zinc, phosphorus, copper, manganese, selenium, vitamins A, C, D, E, K, thiamin, riboflavin,
+  niacin, vitamin B6, B12 and folate) cover 311; 137 starter foods have no extra values.
+  Biotin, pantothenic acid, choline, iodine and chloride are not tracked. Composite dishes,
+  regional items and branded products without a defensible USDA match stay unknown. Coverage
+  is shown with the average, and the density score uses only those twenty nutrients with
+  data. The full label panel is not included; custom foods and product import can add the
+  values provided.
 - **Progress photos are device-local.** They live in IndexedDB, are not in JSON or automatic
   folder backups, and are deleted by clearing site data. This is deliberate: a photo is
   personal data and is never uploaded.
-- **Strength is sets, reps and load.** There is no periodised programme builder or exercise
-  media; repeat-last and the rest countdown cover the common session. Loads are stored in
-  kilograms and the 1RM is an estimate, not a tested max.
+- **Strength is sets, reps and load.** A programme schedules saved routines by weekday for
+  1–52 weeks, without per-set progression tables or exercise media; repeat-last and the rest
+  countdown cover the common session. Loads are stored in kilograms and the 1RM is an
+  estimate, not a tested max.
 - **Vitals are manual or imported.** Body fat, resting heart rate, blood pressure, sleep,
   blood glucose and blood ketones can be typed in or imported from a local CSV; there is no
   meter, wearable or HealthKit sync. They are personal trend markers, not a diagnosis.
@@ -881,11 +914,11 @@ somewhere else; the manual export is the fallback and works in every browser.
 per-100 g values. An unknown barcode opens a label form that can fill values from Open Food
 Facts for packaged products; custom foods, local product import and quick calories cover
 labels, branded products and eating out. Micronutrient values are partial: 337 foods have
-sodium, sugars and saturated fat, and 295 have the ten extra vitamins and minerals. A blank
-value is unknown, not zero.
+sodium, sugars and saturated fat, and 311 have the twenty extra vitamins and minerals. A
+blank value is unknown, not zero.
 
 **Can I set my own micronutrient targets?** Yes. **Settings → Micronutrient targets** sets an
-optional daily goal for each of the ten extra vitamins and minerals. Leave a field blank to
+optional daily goal for each of the twenty extra vitamins and minerals. Leave a field blank to
 use the reference for your age and sex. The nutrient report labels a custom target, and uses
 it for the percentage, tone and top-source ranking. These are goals, not medical advice.
 
@@ -939,13 +972,20 @@ for the measured numbers.
 - Barcode-to-label capture: an unknown code opened the label form with the barcode attached,
   saved a local food and link in Chromium, and the link was still in local state after a
   reload. The optional online prefill and no-match fallback were checked in the same browser.
-- Real-device checks: the folder picker, iPhone share sheet, Firefox download, camera scan,
-  photo capture and reload, and a two-tab run are **UNVERIFIED**. The steps are in the
+- Real-device checks: the folder picker, two tabs, iPhone share sheet, Firefox download,
+  progress photos, camera scan and photo decode, reload persistence and print are
+  **UNVERIFIED**. The steps and pass/fail criteria are in the
   [development guide](docs/guides/development.md#real-device-checks).
 - `.github/workflows/ci.yml` runs `npm ci`, the production build and the full test suite on
   every push and pull request.
 - `npm run build` — TypeScript strict type-check plus production build.
-- `npm test` — 580 tests / 8,296 assertions across 50 files, covering date-key arithmetic,
+- Release 2.4.0 local checks: the four spec cards and the roadmap wave pass 646 tests /
+  14,583 assertions across 53 files, the strict type check, the production build and the
+  benchmark. The tag is pushed to GitHub; the public sites still serve 2.3.0 until the next
+  deploy, and real-device checks remain **UNVERIFIED**.
+- `npm test` — 646 tests / 14,583 assertions across 53 files, covering date-key arithmetic,
+  saved weeks, programme status and the programme builder, 30-day body-change windows, goal
+  progress and the goal-line chart,
   goal presets, 7/30-day nutrient reports and 30/90-day nutrient trends, reference intakes and
   custom micronutrient targets,
   photo downscale/type guards,

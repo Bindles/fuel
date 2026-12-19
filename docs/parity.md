@@ -37,6 +37,9 @@ not on catalog size or social features.
 | Health CSV import (weight and vitals) | **Done** | `src/lib/health-import.ts`, `src/ui/sheets/health-import.ts` |
 | Adaptive target suggestion from observed maintenance | **Done** | `src/lib/adaptive-target.ts`, Progress |
 | Plan single foods alongside recipes | **Done** | `PlannedMeal.foodId`, Plan |
+| Saved weeks (repeating meal plans) | **Done** | `PlanWeek` in `src/lib/store.ts`, `src/ui/sheets/plan-weeks.ts`, Plan |
+| Training programme builder | **Done** | `src/lib/programme.ts`, `src/ui/sheets/programme.ts`, Train |
+| Goal line, goal progress, 30-day changes and 90-day measurement chart | **Done** | `src/lib/body-progress.ts`, `src/ui/charts.ts`, Progress |
 | **Progress photos** (local only) | **Done** | `src/lib/photos.ts`, `src/ui/sheets/photos.ts` |
 | **Logging streaks** | **Done** | `src/lib/streaks.ts`, `src/ui/sheets/streaks.ts` |
 | **Glucose and ketones** | **Done** | `src/ui/sheets/vitals.ts`, `src/lib/vital-format.ts` |
@@ -75,40 +78,63 @@ stops when the form closes or the user chooses **Link a food**.
 Sodium, total sugars and saturated fat are present for **337 of 448** starter foods. They were
 already in the table and remain per 100 g.
 
-The first micronutrient pass adds ten more nutrients: calcium, iron, potassium, magnesium,
-zinc, vitamin A, vitamin C, vitamin D, vitamin B12 and folate. Values come from USDA FoodData
-Central SR Legacy (2018-04). A row must agree on the name and calories/macros, or be an
-explicit reviewed row for a common food or composite. For automatic matches, existing sugar,
-saturated fat and sodium values act as a fingerprint: a close difference is accepted only when
-salt, rounding or normal recipe variation explains it, and every flagged row is checked by
-hand. Manual rows use an exact source description and a macro limit instead.
-The generated map has **295 of 448** foods. The roadmap wave adds 54 explicit reviewed rows
-with an exact SR Legacy description and a checked macro ceiling.
+The extra micronutrient set now holds **twenty** nutrients: calcium, iron, potassium,
+magnesium, zinc, phosphorus, copper, manganese, selenium, vitamins A, C, D, E and K, thiamin,
+riboflavin, niacin, vitamin B6 and B12, and folate. Values come from USDA FoodData Central SR
+Legacy (2018-04). A row must agree on the name and calories/macros, or be an explicit
+reviewed row for a common food or composite. For automatic matches, existing sugar,
+saturated fat and sodium values act as a fingerprint: a close difference is accepted only
+when salt, rounding or normal recipe variation explains it, and every flagged row is checked
+by hand. Manual rows use an exact source description and a macro limit instead.
+The generated map has **311 of 448** foods. The v2.4.0 card adds 16 reviewed rows (oils,
+apple juice, canned tuna in oil, burgers, burritos, nachos, quesadilla, rotisserie chicken,
+gravy and breads) and unblocks apple juice and canned tuna in oil.
 
-- Missing rows stay missing. The report shows **No data**, never zero.
+- Missing rows stay missing. The report shows **No data**, never zero. Trace values that
+  round to 0.00 are skipped rather than stored as a false zero.
 - The nutrient sheet states the real coverage and counts entries that carried extra values.
 - `scripts/build-micronutrients.ts` regenerates the map. It downloads the source only when the
   extracted CSV is absent.
-- Known-bad rows are blocked by id. `apple-juice` would otherwise borrow a baby-food
-  apple-and-peach row with a vitamin C value that is clearly wrong for plain juice; brand-only
-  rows also stay absent when the starter food is generic.
+- Known-bad rows are blocked by id: bran flakes, kefir, pork sausage, sparkling water and
+  mashed sweet potato stay absent because only branded or wrong-form rows fit them.
 - The first reviewed expansion grew the map by 80 matches and checked the generator's
-  178-row lower-confidence list. The next pass added 22 explicit rows, and this pass adds 54
-  more explicit rows. Every new row was checked against its source row and macro ceiling.
+  178-row lower-confidence list. The roadmap pass added 54 explicit rows (295 foods); the
+  v2.4.0 pass added 16 more (311 foods). Every new row was checked against its source row
+  and macro ceiling.
+- Biotin, pantothenic acid, choline, iodine and chloride are not tracked. `avocado-oil` stays
+  out of the manual table because its SR Legacy row carries no extra micronutrients.
 
-The remaining gap is real: 153 starter foods have no extra micros. Composite dishes, regional
+The remaining gap is real: 137 starter foods have no extra micros. Composite dishes, regional
 foods and branded items are the hardest to match. Adding a food to the map is a data task,
 not a UI task.
+
+## v2.4.0 product spec cards
+
+The four cards in [spec.md](spec.md) shipped in v2.4.0 on 19 December 2026. The stored state
+version stays 3; every new field is optional.
+
+| Card | Result | Tests |
+| --- | --- | --- |
+| Fuller micronutrient coverage | 10 → 20 extra keys; 16 reviewed USDA rows; coverage 295 → **311 of 448** | `micros.test.ts`, `nutrients.test.ts`, import and journal suites |
+| Saved weeks | Named weeks of planned meals by weekday; add or replace a week's plan; skip missing sources; undo delete; cap 50; migration and merge | 17 in `plan-weeks.test.ts` |
+| Training programme builder | 1–52 week programmes from routines; active week, progress and done marks; routine-linked sessions; delete routine prunes days | 15 in `programme.test.ts` |
+| Body and progress depth | Goal line and progress line from all-history weigh-ins; 30-day measurement and body-fat change; 90-day metric chart with chips | 22 in `body-progress.test.ts` plus goal-line tests in `charts.test.ts` |
+
+Saved weeks and programme cards share the store and pure modules with the rest of the app;
+`tests/mirror.test.ts` adds two upgrade tests proving a clean 2.3.0 mirror (no `planWeeks` or
+`programmes`) is migrated rather than adopted, and malformed new arrays fall back to
+migration.
 
 ## Three-month roadmap wave
 
 The tasks for 15 December 2026 – 15 March 2027 are kept in [roadmap.md](roadmap.md). All six
-cards and the release gate landed locally in one pass:
+cards and the release gate landed in one pass (the micronutrient count has since grown from
+295 to 311 with the v2.4.0 card):
 
 | Card | Result | Tests |
 | --- | --- | --- |
 | Local product and menu import | CSV/JSON products become custom foods; per-serving to per-100 g conversion; kJ handling; explicit zeros kept; optional barcode links; preview; duplicates skipped; one-commit save | 15 |
-| Wider micronutrient coverage | 54 reviewed USDA rows; coverage 241 → **295 of 448** | `micros.test.ts` asserts 295 |
+| Wider micronutrient coverage | 54 reviewed USDA rows; coverage 241 → 295 (now **311 of 448** after v2.4.0) | `micros.test.ts` asserts 311 |
 | Transparent nutrient-density score | Report score with formula, coverage and data gate; missing nutrients excluded | 35 across nutrient and sheet suites |
 | Adaptive target suggestion | Progress suggests a target from maintenance and the goal; applies as manual targets only on request | 13 |
 | Plan any food | Optional `foodId` on planned meals; Recipes/Foods picker with typo-tolerant search; shopping-list grams; migration | 18 |
@@ -147,14 +173,20 @@ report: 15,000 synthetic entries over 30 days build in **15–25 ms** on this ma
 
 ## Verification
 
-- `bun test`: **580 pass, 0 fail** across 50 files (8,296 assertions).
+- `bun test`: **646 pass, 0 fail** across 53 files (14,583 assertions).
 - `npx tsc --noEmit`: clean.
-- `npm run build`: clean; 332 modules transformed. Startup JS is 203.91 kB (63.51 kB gzip);
-  CSS is 76.30 kB (14.17 kB gzip); the lazy scan screen is 6.88 kB (2.93 kB gzip), the foods
-  form is 20.07 kB (6.68 kB gzip), and the micronutrient-target sheet is 8.27 kB
-  (3.41 kB gzip). The whole `dist` is 1,148,239 bytes (1,148.2 KB): installed core 693,889
-  bytes (693.9 KB) plus optional scanner 454,350 bytes (454.4 KB).
+- `npm run build`: clean; 336 modules transformed. Startup JS is 251.19 kB (73.41 kB gzip);
+  CSS is 76.79 kB (14.27 kB gzip); the lazy progress chunk is 74.19 kB (22.32 kB gzip),
+  settings is 86.00 kB (24.56 kB gzip), train is 49.90 kB (14.24 kB gzip), plan is 17.75 kB
+  (5.58 kB gzip), scan is 6.88 kB (2.93 kB gzip), the foods form is 20.07 kB (6.68 kB gzip),
+  and the micronutrient-target sheet is 8.80 kB (3.53 kB gzip). The whole `dist` is
+  1,219,791 bytes (1,219.8 KB): installed core 765,441 bytes (765.4 KB) plus optional scanner
+  454,350 bytes (454.4 KB).
 - `bun run bench`: all checks pass.
+- The v2.4.0 card tests cover 20 micro keys across the report, density score, targets, label
+  form, importers and journal, saved weeks, programme status and the builder, body-change
+  windows, goal progress and the dashed goal line. The Progress view, sheets and Train card
+  are covered by happy-dom tests; no real-device run is claimed.
 - The roadmap wave was checked in Chromium after the audit fixes: the Settings Data entries
   opened the product and health import sheets, and local test files rendered previews (1
   product ready, 1 skipped; 3 health dates, 2 weigh-ins, 15 vital values, 6 existing values
@@ -170,15 +202,16 @@ report: 15,000 synthetic entries over 30 days build in **15–25 ms** on this ma
   single-commit import, shared CSV parser and Plan food-search findings; those fixes are
   covered by tests. Earlier checks in Chromium covered the nutrient trend, scan-to-label
   form, optional Open Food Facts prefill and CSP allowance.
-- The folder picker, iPhone share sheet, Firefox download, two-tab backup conflict, camera
-  scan, photo capture and reload persistence still need a human browser and phone. The photo
-  path uses IndexedDB and canvas, which Bun tests cannot exercise.
+- The folder picker, two tabs, iPhone share sheet, Firefox download, progress photos, camera
+  scan and photo decode, reload persistence and print still need a human browser and phone.
+  The photo path uses IndexedDB and canvas, which Bun tests cannot exercise.
 
 ## Remaining work, in order
 
-1. **Continue micronutrient coverage.** 153 of 448 foods still have no extra values. Add more
-   reviewed USDA matches, especially composites, and keep the review list current. This is the
-   largest honest gap against Cronometer.
+1. **Continue micronutrient coverage.** 137 of 448 foods still have no extra values, and
+   biotin, pantothenic acid, choline, iodine and chloride are not tracked. Add more reviewed
+   USDA matches, especially composites, and keep the review list current. This is the largest
+   honest gap against Cronometer.
 2. **Recipe import from a local file.** Recipe import from a URL stays deferred because it
    conflicts with the no-network default (CORS, CSP and privacy). A local recipe file import is
    the compatible next step.
@@ -187,6 +220,6 @@ report: 15,000 synthetic entries over 30 days build in **15–25 ms** on this ma
 4. **Hosted branded food and restaurant-menu catalogs.** Local product and menu import covers
    the compatible path; a hosted catalog or proprietary menu API remains a deliberate
    difference.
-5. **Full-label micronutrient coverage.** The report still covers sodium, sugars, saturated
-   fat and ten extra vitamins and minerals; the rest of the label stays unknown unless a
-   custom food or product import supplies it.
+5. **Full-label micronutrient coverage.** The report covers sodium, sugars, saturated fat and
+   twenty extra vitamins and minerals; biotin, pantothenic acid, choline, iodine, chloride and
+   the rest of the label stay unknown unless a custom food or product import supplies them.

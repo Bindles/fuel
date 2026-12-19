@@ -65,6 +65,8 @@ src/lib/backup-crypto.ts    PBKDF2-SHA256 + AES-GCM backup envelope
 src/lib/backup-health.ts    pure Today warning selector
 src/lib/nutrition.ts        BMR/TDEE, macro targets, extra micros, MET burn (pure)
 src/lib/nutrients.ts        7/30-day report, density score, 30/90-day trend and references (pure)
+src/lib/programme.ts        programme status, week progress and day marks (pure)
+src/lib/body-progress.ts    30-day body changes and goal progress (pure)
 src/lib/adaptive-target.ts  maintenance-based target suggestion (pure)
 src/lib/product-import.ts   product/menu CSV and JSON import, per-serving conversion (pure)
 src/lib/health-import.ts    health CSV parsing, validation and merge plan (pure)
@@ -77,11 +79,11 @@ src/lib/recipes.ts          ingredient maths and per-serving Food derivation (pu
 src/lib/search.ts           pair index, scoring, widening, edits, synonyms (pure)
 src/lib/coach/*.ts          restrictions, safety, What fits, weekly review (pure)
 src/data/foods.ts           448 curated foods and household portions
-src/data/micronutrients.ts  generated USDA extra micros for 295 foods
+src/data/micronutrients.ts  generated USDA extra micros for 311 foods
 src/data/activities.ts      MET table
 src/data/exercises.ts       strength library, volume and PRs (pure)
 src/views/*.ts              Today (eager), Plan, Train, Progress, Settings (lazy)
-src/ui/sheets/*.ts          food, recipe, activity, strength, weight, notes, onboarding…
+src/ui/sheets/*.ts          food, recipe, activity, strength, weight, plan-weeks, programme, notes, onboarding…
 tests/*.test.ts             unit, integration and built-output tests
 scripts/bench.ts            benchmark and assertions
 scripts/build-micronutrients.ts USDA SR Legacy matcher and generated map
@@ -218,7 +220,7 @@ npm run build                         # includes the strict type check
 npm run bench
 ```
 
-The suite uses Bun's test runner and happy-dom. It currently has **580 tests across 50 files**.
+The suite uses Bun's test runner and happy-dom. It currently has **646 tests across 53 files**.
 Test files are grouped by behaviour, not by file:
 
 | File | Focus |
@@ -250,6 +252,9 @@ Test files are grouped by behaviour, not by file:
 | `adaptive-target.test.ts` | thresholds, floors, goal directions, apply-to-manual-targets |
 | `health-import.test.ts` | health CSV columns, units, ranges, existing data, preview plan, one-commit save |
 | `food-form.test.ts` | custom-food form blank versus explicit-zero fields and edit round-trip |
+| `plan-weeks.test.ts` | saved weeks: save, apply, replace, skip, undo, cap, migration, merge and sheet flows |
+| `programme.test.ts` | programme status, builder store, migration, merge, sheet and the Train programme card |
+| `body-progress.test.ts` | 30-day body-change windows, goal progress, goal-line chart and the Progress body cards |
 
 ### What to test
 
@@ -273,11 +278,11 @@ The current measured numbers are:
 
 | Item | Current |
 | --- | --- |
-| Startup JS | 203.91 KB (63.51 KB gzip) |
-| CSS | 76.30 KB (14.17 KB gzip) |
-| First-screen JS + CSS | 280.2 KB (77.6 KB gzip) |
-| Installed offline core | 693.9 KB |
-| Whole build | 1,148.2 KB |
+| Startup JS | 251.19 KB (73.41 KB gzip) |
+| CSS | 76.79 KB (14.27 KB gzip) |
+| First-screen JS + CSS | 328.0 KB (87.7 KB gzip) |
+| Installed offline core | 765.4 KB |
+| Whole build | 1,219.8 KB |
 | Lazy barcode decoder | 454 KB (117 KB gzip), not installed |
 
 Treat these as a budget, not a target to fill. A change that adds a dependency to the eager
@@ -361,18 +366,26 @@ browser and check that it renders, the console is clean and the data paths still
 
 These checks cover browser APIs that a desktop mock cannot prove. Run them on a preview build
 of this working tree or a local production build (`npm run build`, then serve `dist/`). Do
-not use the live v2.3.0 site; it predates the backup and parity passes. Record the date, device and OS next
-to each result. Until a run is recorded, the result is **UNVERIFIED**.
+not use the live site for this pass: it still serves v2.3.0, which predates the v2.4.0 cards.
+Each check below states the device, the exact steps, the pass criteria, the fail criteria and
+what to record. Record the tester, date, device, OS and browser version next to each result.
+Until a person runs a check on that device, its result is **UNVERIFIED**, and no release note
+may claim a real-device result that is not recorded here.
 
 | Check | Device and browser | Tester / date | Result |
 | --- | --- | --- | --- |
 | Folder picker | Chrome Android 132+ or desktop Chromium | — | **UNVERIFIED** |
+| Two tabs | Desktop Chromium, two tabs of one build | — | **UNVERIFIED** |
 | iPhone share sheet | iPhone Safari, current iOS | — | **UNVERIFIED** |
 | Firefox download | Desktop Firefox, current release | — | **UNVERIFIED** |
-| Two tabs | Desktop Chromium, two tabs of one build | — | **UNVERIFIED** |
 | Progress photos | Desktop Chromium and iPhone Safari | — | **UNVERIFIED** |
+| Camera scan and photo decode | Android Chrome with BarcodeDetector; iOS Safari or desktop without it for the fallback decoder | — | **UNVERIFIED** |
+| Reload persistence | Desktop Chromium and iPhone Safari | — | **UNVERIFIED** |
+| Print | Desktop Chromium and Firefox, A4 and Letter preview | — | **UNVERIFIED** |
 
 ### Folder picker
+
+**Device:** Chrome Android 132+ or desktop Chromium, served over HTTPS or localhost.
 
 1. Open **Settings → Data** and choose **Choose backup folder**.
 2. Pick an empty local folder and allow write access.
@@ -386,12 +399,16 @@ to each result. Until a run is recorded, the result is **UNVERIFIED**.
 can reconnect, **Back up now** replaces it, and restore lists it.
 
 **Fail:** the picker does not open, write access is denied, the file is missing, a reload cannot
-reconnect, the card does not verify, or restore does not list the file. Record the browser
-version and the exact step.
+reconnect, the card does not verify, or restore does not list the file.
+
+**Record:** device, OS, browser version, whether the picker opened, the backup filename
+shown, and the exact step if it failed.
 
 Result: **UNVERIFIED** — no real folder-picker run recorded.
 
 ### Progress photos
+
+**Device:** Desktop Chromium and iPhone Safari, current versions.
 
 1. Open **Progress → Open photos**. Add a JPEG, PNG and WebP at different sizes; a photo
    larger than 15 MB must be refused with a readable message.
@@ -407,11 +424,16 @@ Result: **UNVERIFIED** — no real folder-picker run recorded.
 blocked case is explained.
 
 **Fail:** a photo is uploaded, lost on reload, included in JSON, or the sheet fails without a
-message. Record the browser and the step.
+message.
+
+**Record:** device, OS, browser version, each file type and size tried, the stored pixel size,
+whether the photos survived reload, and the exact step if it failed.
 
 Result: **UNVERIFIED** — no real browser photo run recorded.
 
 ### Two tabs
+
+**Device:** Desktop Chromium, two tabs of the same build, one connected backup folder.
 
 1. Connect a backup folder in the first tab and log one food. Wait for **Verified**.
 2. Open a second tab of the same build. Log a different food there and wait for **Verified**.
@@ -428,11 +450,16 @@ Result: **UNVERIFIED** — no real browser photo run recorded.
 reload writes again.
 
 **Fail:** a write replaces the other tab's file, or the card reports success when the file did
-not change. Record the browser version and the step.
+not change.
+
+**Record:** browser version, the messages shown in both tabs, whether the file changed when it
+should not have, and the exact step if it failed.
 
 Result: **UNVERIFIED** — no real two-tab run recorded.
 
 ### iPhone share sheet
+
+**Device:** iPhone Safari, current iOS, build served over HTTPS.
 
 1. Open **Settings → Data** on iPhone Safari and tap **Save backup**.
 2. Confirm the iOS share sheet opens with a JSON file.
@@ -446,11 +473,16 @@ reads it.
 the intended path. Save and import that file, and record “fallback” rather than a failure.
 
 **Fail:** the button does nothing, the file is missing or unreadable, or the share sheet opens
-without a file on a version that supports file sharing. Record the iOS version.
+without a file on a version that supports file sharing.
+
+**Record:** iPhone model, iOS version, whether the share sheet opened with a file or fell back
+to download, the file name, and the exact step if it failed.
 
 Result: **UNVERIFIED** — no real iPhone run recorded.
 
 ### Firefox download
+
+**Device:** Desktop Firefox, current release.
 
 1. Open **Settings → Data** in desktop Firefox and choose **Save backup**.
 2. Confirm `fuel-YYYY-MM-DD.json` downloads.
@@ -459,9 +491,86 @@ Result: **UNVERIFIED** — no real iPhone run recorded.
 **Pass:** the JSON downloads and Import backup reads it.
 
 **Fail:** no download starts, the file opens in a tab instead of downloading, or Import backup
-rejects it. Record the Firefox version.
+rejects it.
+
+**Record:** OS, Firefox version, the downloaded file name, and the exact step if it failed.
 
 Result: **UNVERIFIED** — no real Firefox run recorded.
+
+### Camera scan and photo decode
+
+**Device:** Android Chrome with native `BarcodeDetector` for the live scan; iOS Safari or a
+desktop browser without `BarcodeDetector` for the fallback decoder and photo decode.
+
+1. Open **Scan** on a phone with a known product barcode and allow camera access. Point at
+the barcode until it is read; confirm the food or link sheet opens.
+2. Deny camera permission (or open in a browser with no camera) and confirm a readable
+   message plus the manual digit path. Enter the digits and confirm the same result.
+3. Scan an unknown code. Confirm the custom-food form opens with the barcode attached. Save
+   it, scan again and confirm the new link is found locally.
+4. On a browser with `BarcodeDetector`, use photo import on a clear barcode image and confirm
+   the code is decoded. On iOS Safari (or a browser without `BarcodeDetector`), confirm photo
+   import is hidden or explained and the lazy fallback decoder downloads on first camera use.
+   Repeat once after the server is stopped to confirm the decoder chunk is cached.
+
+**Pass:** live scan reads a clear barcode, the denied/no-camera path explains itself and digit
+entry still works, an unknown scan keeps the barcode, a saved link is found offline, and
+photo decode works where supported or is clearly unavailable.
+
+**Fail:** camera denial has no readable fallback, an unknown scan loses the barcode, the
+fallback decoder is not cached or no offline result is shown, or decode crashes or hangs.
+
+**Record:** device, OS, browser version, whether `BarcodeDetector` was present, the barcode
+used, and the exact step if it failed.
+
+Result: **UNVERIFIED** — no real camera scan or photo-decode run recorded.
+
+### Reload persistence
+
+**Device:** Desktop Chromium and iPhone Safari, current versions.
+
+1. On a local production build, log one food and add a weight, a measurement, a vital, a
+   saved week and an active programme. Note the count of each.
+2. Reload the page. Confirm every count, the saved week's meals, the active programme's week
+   and the goal progress line survive.
+3. Close the tab or app completely, reopen it and confirm the same data is present.
+4. Open **Settings → Data** and confirm the version reads **2.4.0**. Export a JSON backup and
+   confirm it contains `planWeeks`, `programmes` and `"version": 3`.
+5. On iPhone, add the app to the Home Screen, launch it from the icon and confirm the data
+   survives.
+
+**Pass:** the logged data, saved week, programme, goal progress and version survive a reload,
+a cold reopen and an installed launch, and the export carries the new fields with version 3.
+
+**Fail:** any new item disappears after reload, the app opens with an empty state, or the
+export lacks the new fields.
+
+**Record:** device, OS, browser version, each item lost, and the exact step if it failed.
+
+Result: **UNVERIFIED** — no real reload-persistence run recorded.
+
+### Print
+
+**Device:** Desktop Chromium and Firefox, print preview at A4 and Letter (real paper if
+available).
+
+1. Open **Progress** and scroll to **Weekly report**.
+2. Choose **Print**. Confirm the browser print dialog opens with only the weekly report
+   visible: navigation, sheets, `.print-hide` buttons and the other cards are hidden.
+3. Switch between dark and light, preview again and confirm the report is readable in both.
+4. Save as PDF for A4 and Letter. Confirm the header shows `Fuel · weekly report` with the
+   date range, the stats table and notes are complete, and nothing is clipped.
+
+**Pass:** the dialog opens, only the report prints, both themes are readable, and the A4 and
+Letter PDFs are not clipped.
+
+**Fail:** other cards print, the report is blank or unreadable in one theme, or the page is
+clipped.
+
+**Record:** OS, browser version, theme, paper size, whether a real printer was used, and the
+exact step if it failed.
+
+Result: **UNVERIFIED** — no real print preview or paper output recorded.
 
 ---
 
@@ -528,13 +637,14 @@ the browser print dialog is the PDF path. Test with a real print preview when ch
 
 The development host cannot verify every platform. These remain manual checks:
 
-- the real-device folder picker, iPhone share sheet, Firefox download and two-tab run — see
+- the folder picker, two tabs, iPhone share sheet and Firefox download — see
   [Real-device checks](#real-device-checks),
-- live camera detection and the real ZXing decoder,
-- torch and photo decoding,
-- progress photo capture, downscale, reload and local-only backup exclusion,
+- progress photos: capture, downscale, reload and local-only backup exclusion,
+- camera scan and photo decode: live detection, the real ZXing fallback decoder, torch and
+  photo decoding,
+- reload persistence, including an installed iPhone launch,
+- print: the system print dialog, paper output and A4/Letter PDF previews,
 - iOS Safari install and standalone launch,
-- the system print dialog and paper output,
 - an import through a real file picker from an externally edited file, including product
   and health CSV files (the import buttons were clicked in Chromium with programmatic file
   selection and the seeded state was restored; the real OS picker with an external file

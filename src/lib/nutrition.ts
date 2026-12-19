@@ -156,7 +156,8 @@ export interface Micro {
 
 /**
  * Additional micronutrients. Units are stable and shown in the UI:
- * mg for the minerals and vitamin C, µg for vitamin A (RAE), D, B12 and folate (DFE).
+ * mg for the minerals, vitamin C, E and the B vitamins except folate and B12;
+ * µg for vitamin A (RAE), D, K, B12 and folate (DFE).
  */
 export const EXTRA_MICRO_KEYS = [
   'calcium',
@@ -164,9 +165,19 @@ export const EXTRA_MICRO_KEYS = [
   'potassium',
   'magnesium',
   'zinc',
+  'phosphorus',
+  'copper',
+  'manganese',
+  'selenium',
   'vitaminA',
   'vitaminC',
   'vitaminD',
+  'vitaminE',
+  'vitaminK',
+  'thiamin',
+  'riboflavin',
+  'niacin',
+  'vitaminB6',
   'vitaminB12',
   'folate',
 ] as const;
@@ -187,9 +198,19 @@ export const EXTRA_MICRO_META: Record<
   potassium: { label: 'Potassium', unit: 'mg', max: 10_000, step: 1 },
   magnesium: { label: 'Magnesium', unit: 'mg', max: 2_000, step: 1 },
   zinc: { label: 'Zinc', unit: 'mg', max: 100, step: 0.1 },
+  phosphorus: { label: 'Phosphorus', unit: 'mg', max: 10_000, step: 1 },
+  copper: { label: 'Copper', unit: 'mg', max: 100, step: 0.01 },
+  manganese: { label: 'Manganese', unit: 'mg', max: 100, step: 0.01 },
+  selenium: { label: 'Selenium', unit: 'µg', max: 1_000, step: 0.1 },
   vitaminA: { label: 'Vitamin A', unit: 'µg', max: 10_000, step: 1 },
   vitaminC: { label: 'Vitamin C', unit: 'mg', max: 5_000, step: 0.1 },
   vitaminD: { label: 'Vitamin D', unit: 'µg', max: 1_000, step: 0.1 },
+  vitaminE: { label: 'Vitamin E', unit: 'mg', max: 1_000, step: 0.1 },
+  vitaminK: { label: 'Vitamin K', unit: 'µg', max: 10_000, step: 0.1 },
+  thiamin: { label: 'Thiamin (B1)', unit: 'mg', max: 100, step: 0.01 },
+  riboflavin: { label: 'Riboflavin (B2)', unit: 'mg', max: 100, step: 0.01 },
+  niacin: { label: 'Niacin (B3)', unit: 'mg', max: 1_000, step: 0.1 },
+  vitaminB6: { label: 'Vitamin B6', unit: 'mg', max: 100, step: 0.01 },
   vitaminB12: { label: 'Vitamin B12', unit: 'µg', max: 1_000, step: 0.1 },
   folate: { label: 'Folate', unit: 'µg', max: 5_000, step: 1 },
 };

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { nutrientTrendChart, releaseChart, releaseCharts } from '../src/ui/charts';
+import { nutrientTrendChart, releaseChart, releaseCharts, weightChart } from '../src/ui/charts';
 
 let window: Window;
 
@@ -86,6 +86,10 @@ function fakeCanvas(width = 300, height = 156): {
       points.push({ x, y, style: String(ctx.fillStyle) });
     },
     fill() {},
+    closePath() {},
+    createLinearGradient() {
+      return { addColorStop() {} };
+    },
     setLineDash(next: number[]) {
       dash = [...next];
     },
@@ -205,5 +209,61 @@ describe('nutrient trend chart', () => {
     nutrientTrendChart(chart.canvas, points, 100, 'limit', 'mg');
     expect(chart.labels.some((label) => label.text === '100 mg limit')).toBe(true);
     expect(chart.points[0]?.style).toBe('#ffb648');
+  });
+});
+
+describe('weight chart goal line', () => {
+  const trend = [
+    { x: 0, y: 80 },
+    { x: 0.5, y: 79.5 },
+    { x: 1, y: 79 },
+  ];
+
+  test('draws no goal line or goal label without a goal', () => {
+    const chart = fakeCanvas();
+    weightChart(chart.canvas, trend);
+    expect(chart.segments.some((segment) => segment.dash.length > 0)).toBe(false);
+    expect(chart.labels.some((label) => label.text.startsWith('Goal'))).toBe(false);
+    expect(chart.labels.map((label) => label.text)).toEqual(['80.2', '78.8']);
+  });
+
+  test('draws a dashed goal line above the data inside the plot', () => {
+    const chart = fakeCanvas();
+    weightChart(chart.canvas, trend, { goal: 85, unit: 'kg' });
+    const goalLine = chart.segments.find((segment) => segment.dash.join(',') === '4,4');
+    expect(goalLine).toBeDefined();
+    expect(goalLine?.from[0]).toBe(0);
+    expect(goalLine?.to[0]).toBe(300);
+    // The line is inside the canvas and above every plotted weight point.
+    const lowestPoint = Math.min(...chart.points.map((point) => point.y));
+    expect(goalLine!.from[1]).toBeGreaterThan(0);
+    expect(goalLine!.from[1]).toBeLessThan(lowestPoint);
+    expect(chart.labels.find((label) => label.text === 'Goal 85.0 kg')).toMatchObject({
+      x: 300,
+      align: 'right',
+    });
+    // The scale expands to include the goal, so the top label sits above it.
+    const top = chart.labels.find((label) => label.align === 'left' && label.baseline === 'top');
+    expect(Number(top?.text)).toBeGreaterThan(85);
+  });
+
+  test('keeps a goal below the data inside the plot too', () => {
+    const chart = fakeCanvas();
+    weightChart(chart.canvas, trend, { goal: 70, unit: 'lb' });
+    const goalLine = chart.segments.find((segment) => segment.dash.join(',') === '4,4');
+    expect(goalLine).toBeDefined();
+    const highestPoint = Math.max(...chart.points.map((point) => point.y));
+    expect(goalLine!.from[1]).toBeGreaterThan(highestPoint);
+    expect(goalLine!.from[1]).toBeLessThan(156);
+    expect(chart.labels.find((label) => label.text === 'Goal 70.0 lb')).toBeDefined();
+    const bottom = chart.labels.find((label) => label.align === 'left' && label.baseline === 'bottom');
+    expect(Number(bottom?.text)).toBeLessThan(70);
+  });
+
+  test('ignores a goal that is not a finite number', () => {
+    const chart = fakeCanvas();
+    weightChart(chart.canvas, trend, { goal: Number.NaN, unit: 'kg' });
+    expect(chart.segments.some((segment) => segment.dash.length > 0)).toBe(false);
+    expect(chart.labels.some((label) => label.text.startsWith('Goal'))).toBe(false);
   });
 });

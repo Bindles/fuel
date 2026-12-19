@@ -348,6 +348,44 @@ food tab bypassed the shared typo-tolerant search. The fixes share one CSV helpe
 explicit zeros while keeping blanks unknown, batch each import into one store commit, and
 use the existing search index for planned foods.
 
+### Phase 10 — the v2.4.0 spec cards
+
+The next release was written as a product spec in [spec.md](../spec.md) with four cards,
+one real-device gate and a release gate. All four cards landed in one pass, with the stored
+state version unchanged at 3:
+
+- **Fuller micronutrient coverage.** Ten more nutrients joined the extra set (phosphorus,
+  copper, manganese, selenium, vitamins E and K, thiamin, riboflavin, niacin and vitamin B6),
+  taking it from 10 to **20**. Sixteen reviewed USDA rows took the generated map from 295 to
+  **311 of 448** foods; apple juice and canned tuna in oil were unblocked and five foods
+  stay blocked. Every surface reads the twenty keys from one list, so the report, density
+  score, trend, targets, label form, product and tracker CSV imports and journal all moved
+  together. Trace values that round to 0.00 are skipped rather than stored as a false zero.
+- **Saved weeks.** A saved week stores planned meals by weekday (Monday = 0) plus a name and
+  timestamps. Applying one adds to or, after a confirmation, replaces only the target week;
+  it skips items whose recipe or food is gone, never touches diary entries, can be undone
+  after deletion, and the list is capped at the 50 most recently used weeks. Migration and
+  merge drop unresolved items and duplicate ids.
+- **Training programme builder.** A pure `programmeStatus` turns a programme (Monday start,
+  1–52 weeks, routines per weekday) plus session history and today into upcoming, active or
+  ended state, the shown week's days and done marks. A workout started from a routine now
+  carries `templateId`, so a day is done only for a session saved on that exact date from the
+  planned routine. One programme is active at a time; deleting a routine prunes planned days
+  and drops a programme left empty.
+- **Body and progress depth.** A pure `bodyChange` returns the latest reading and the change
+  from the earliest reading inside a 30-day window for weight or any body metric, with clear
+  single-reading and no-reading states; `goalProgress` reports percent, remaining weight and
+  reached or passed for loss, gain and maintain goals. The weight and measurement charts
+  reuse the existing canvas helper, with an optional dashed goal line that joins the scale so
+  it stays inside the plot. Nothing new is stored.
+
+The full suite reached **646 tests / 14,583 assertions across 53 files** (`npx tsc --noEmit`
+clean, `npm run build` clean, `bun run bench` passing). The real-device gate is still a
+person's job: folder picker, two tabs, iPhone share sheet, Firefox download, progress photos,
+camera scan and photo decode, reload persistence and print remain **UNVERIFIED** with
+device, steps and pass/fail criteria in the
+[development guide](development.md#real-device-checks).
+
 ---
 
 ## The food coach, in more detail
@@ -470,12 +508,13 @@ survives a reload, including one that waits at the browser permission prompt. A 
 tab writes after this tab last checked is left in place and reported instead of overwritten.
 The pure helpers, exact read-back, stale-tab, reloaded-tab, permission-prompt reconnect,
 encrypted unlock, later-write conflict, encryption round trip and warning states have unit
-tests. The real folder picker, iPhone share sheet, Firefox download, progress-photo capture and a
-two-tab run are **UNVERIFIED**; their steps are in the
+tests. The folder picker, two tabs, iPhone share sheet, Firefox download, progress photos,
+camera scan and photo decode, reload persistence and print are **UNVERIFIED**; their steps,
+pass criteria and fail criteria are in the
 [real-device check plan](development.md#real-device-checks). The encrypted-folder reload also
 still needs a real browser check.
 
-The test suite is **580 tests / 8,296 assertions** across 50 files, using Bun's test runner
+The test suite is **646 tests / 14,583 assertions** across 53 files, using Bun's test runner
 and happy-dom. It covers:
 
 - date arithmetic and local-time keys,
@@ -486,7 +525,12 @@ and happy-dom. It covers:
   product and menu CSV/JSON import with unit, kJ and per-serving conversion, explicit zeros,
   duplicate barcodes and one-commit batch writes, single-food plans, typo search and migration,
   health CSV parsing, ranges, existing-data merge rules and batch writes, custom-food form
-  blank versus explicit-zero fields,
+  blank versus explicit-zero fields, twenty extra micronutrient keys across every surface,
+- saved weeks (save, apply, replace, skip, undo, cap, migration, merge and sheet flows),
+- programme status, the programme builder store and sheet, the Train programme card and
+  routine-linked sessions,
+- 30-day body-change windows, goal progress for loss, gain, maintain and reached or passed,
+  the chart goal line and the Progress body cards,
 - multi-day date windows, streak grace days and best runs, photo guards and glucose/ketone formatting,
 - search ranking, typo and synonym recall,
 - recipe maths and portion scaling,
@@ -527,17 +571,19 @@ These are deliberate next steps, not missing pieces that were forgotten:
 1. **An optional sync layer with the same local-first guarantees.** End-to-end encrypted,
    exportable, and off by default. It would need a real key-management story, not just a
    database table.
-2. **Wider micronutrient coverage.** 153 of 448 foods still have no extra values. More
-   reviewed USDA matches, especially composites, are the largest honest gap against
-   Cronometer. The generator and the [parity page](../parity.md) make the gap visible.
+2. **Wider micronutrient coverage.** 137 of 448 foods still have no extra values, and
+   biotin, pantothenic acid, choline, iodine and chloride remain untracked. More reviewed
+   USDA matches, especially composites, are the largest honest gap against Cronometer. The
+   generator and the [parity page](../parity.md) make the gap visible.
 3. **Recipe import from a local file.** A web recipe fetch would break the no-network default;
    a user-chosen local file is the compatible next step.
 4. **A larger local food index.** The search already handles 10,000 foods in 0.12 ms, but a
    million-row table would want a real trigram/trie index and a paged UI.
 5. **A native wrapper.** Tauri 2 or Capacitor could ship the same build with a better install
    story and camera permissions, without changing the data model.
-6. **More verified platforms.** Live camera detection, the real ZXing decoder, iOS install,
-   photo capture and screen-reader traversal remain unverified in the development host.
+6. **More verified platforms.** Live camera detection, the real ZXing decoder, photo decode,
+   iOS install, progress-photo capture, print output and screen-reader traversal remain
+   unverified in the development host.
 
 None of those require changing the core promise. That is the test of the architecture: the
 next feature should be additive, not a reason to move the diary to a server.

@@ -75,7 +75,7 @@ describe('nutrient report targets', () => {
     const text = bodyText();
     expect(text).toContain('of 800 mg custom target');
     expect(text).toContain('75%');
-    expect(text).toContain('1 of 10 vitamin and mineral targets is custom');
+    expect(text).toContain('1 of 20 vitamin and mineral targets is custom');
   });
 
   test('an empty report still offers the target editor', () => {
@@ -85,7 +85,7 @@ describe('nutrient report targets', () => {
 
     const text = bodyText();
     expect(text).toContain('No entries in this range');
-    expect(text).toContain('1 of 10 vitamin and mineral targets is custom');
+    expect(text).toContain('1 of 20 vitamin and mineral targets is custom');
     expect(document.querySelector('[data-edit-micro-targets]')).not.toBeNull();
   });
 
@@ -136,7 +136,7 @@ describe('nutrient density score', () => {
     const text = bodyText();
     expect(text).toContain('Micronutrient density');
     expect(text).toContain('50 / 100');
-    expect(text).toContain('Based on 3 of 10 vitamins and minerals in a window with 3 logged days');
+    expect(text).toContain('Based on 3 of 20 vitamins and minerals in a window with 3 logged days');
     expect(text).toContain('How this is calculated');
     expect(text).toContain('scale to 2,000 kcal, cap at 100%, then average');
     expect(text).toContain('Missing nutrients are left out, never counted as zero');
@@ -150,7 +150,7 @@ describe('nutrient density score', () => {
     let text = bodyText();
     expect(text).toContain('Not enough data for a score');
     expect(text).toContain('At least 3 logged days are needed; this range has 1.');
-    expect(text).toContain('1 of 10 vitamins and minerals has a value in a window with 1 logged day');
+    expect(text).toContain('1 of 20 vitamins and minerals has a value in a window with 1 logged day');
     expect(text).toContain('Missing nutrients are not counted as zero');
     expect(text).not.toContain('/ 100');
 
@@ -159,8 +159,8 @@ describe('nutrient density score', () => {
     openNutrientSheet();
     text = bodyText();
     expect(text).toContain('Not enough data for a score');
-    expect(text).toContain('At least 3 of the 10 vitamins and minerals need a value; this range has 2.');
-    expect(text).toContain('2 of 10 vitamins and minerals have a value in a window with 3 logged days');
+    expect(text).toContain('At least 3 of the 20 vitamins and minerals need a value; this range has 2.');
+    expect(text).toContain('2 of 20 vitamins and minerals have a value in a window with 3 logged days');
     expect(text).not.toContain('/ 100');
   });
 
@@ -169,7 +169,7 @@ describe('nutrient density score', () => {
     openNutrientSheet();
     // If the seven missing nutrients were zero-filled, the mean would drop far below 50.
     expect(bodyText()).toContain('50 / 100');
-    expect(bodyText()).toContain('Based on 3 of 10 vitamins and minerals');
+    expect(bodyText()).toContain('Based on 3 of 20 vitamins and minerals');
 
     document.querySelector<HTMLButtonElement>('[data-close]')?.click();
     seedDays(
@@ -180,7 +180,7 @@ describe('nutrient density score', () => {
     );
     openNutrientSheet();
     expect(bodyText()).toContain('50 / 100');
-    expect(bodyText()).toContain('Based on 4 of 10 vitamins and minerals');
+    expect(bodyText()).toContain('Based on 4 of 20 vitamins and minerals');
   });
 
   test('the trend view does not show the density score', () => {

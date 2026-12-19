@@ -1,4 +1,5 @@
-import { energyChart, weightChart } from '../ui/charts';
+import { energyChart, releaseChart, weightChart } from '../ui/charts';
+import { bodyChange, goalProgress, type BodyChange } from '../lib/body-progress';
 import { addDays, dayLabel, daysBetween, longDate, monthDay, todayKey } from '../lib/date';
 import { goalProjection, weightTrend } from '../lib/trend';
 import { buildInsights } from '../lib/insights';
@@ -31,6 +32,7 @@ import {
   vitalsSorted,
   waterFor,
   weightsSorted,
+  type MeasurementKey,
 } from '../lib/store';
 import { WEEKLY_CHANGE_TITLE } from '../lib/coach/weeklyReview';
 import { icon, toast } from '../ui/dom';
@@ -91,8 +93,13 @@ const MEASURE_FIELDS = [
   { key: 'thigh', label: 'Thigh' },
 ] as const;
 
+/** Which measurement the trend chart shows; kept across repaints. */
+let measureMetric: MeasurementKey = 'waist';
+const MEASURE_WINDOW = 90;
+
 export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 7 | 30) => void): void {
   const target = targets();
+  const today = todayKey();
   // The review covers the last completed Monday–Sunday week and is offered
   // once per calendar week. A dismissal keeps a compact line with a way back,
   // so a misclick is recoverable after the Undo toast has gone.
@@ -214,6 +221,11 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
     x: first ? daysBetween(first.date, log.date) / span : 0.5,
     y: imperial ? kgToLb(log.kg) : log.kg,
   }));
+  // Progress is measured from the earliest weigh-in on record to the latest at or
+  // before today, not from the 30-day trend window.
+  const weightsSoFar = weightsSorted().filter((log) => log.date <= today);
+  const earliestWeight = weightsSoFar[0];
+  const latestWeight = weightsSoFar[weightsSoFar.length - 1];
 
   const heat = series(todayKey(), 70);
   const activeDays = heat.filter((day) => day.logged).length;
@@ -344,14 +356,32 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
   const latestM = latestMeasurement();
   const measurementHistory = measurementsSorted();
   const recentMeasurements = measurementHistory.slice(-5).reverse();
-  const firstM = measurementHistory[0];
   const length = (cm: number): string => (imperial ? `${(cm / 2.54).toFixed(1)} in` : `${cm.toFixed(1)} cm`);
   const latestV = latestVitals();
   const vitalHistory = vitalsSorted();
   const recentVitals = vitalHistory.slice(-5).reverse();
-  const vitalCells: Array<{ label: string; value: string }> = [];
-  if (latestV?.bodyFat !== undefined) {
-    vitalCells.push({ label: 'Body fat', value: `${latestV.bodyFat.toFixed(1)}%` });
+  const bodySource = {
+    weights: weightsSorted(),
+    vitals: vitalHistory,
+    measurements: measurementHistory,
+  };
+  const bodyChangeText = (data: BodyChange, format: (value: number) => string): string => {
+    if (data.latest === null) return 'no readings yet';
+    if (data.readings === 0) return `no reading in ${data.windowDays} days`;
+    if (data.readings === 1 || data.change === null) return `one reading in ${data.windowDays} days`;
+    if (Math.abs(data.change) < 0.05) return `no change in ${data.windowDays} days`;
+    return `${data.change > 0 ? '+' : '−'}${format(Math.abs(data.change))} in ${data.windowDays} days`;
+  };
+  const bodyFatChange = bodyChange('bodyFat', bodySource, today, 30);
+  const vitalCells: Array<{ label: string; value: string; small?: string }> = [];
+  // Like the measurement tiles, the body-fat tile reads the latest log that
+  // carried body fat, not simply the newest vitals check-in.
+  if (bodyFatChange.latest !== null) {
+    vitalCells.push({
+      label: 'Body fat',
+      value: `${bodyFatChange.latest.toFixed(1)}%`,
+      small: bodyChangeText(bodyFatChange, (value) => `${value.toFixed(1)}%`),
+    });
   }
   if (latestV?.restingHr !== undefined) {
     vitalCells.push({ label: 'Resting HR', value: `${latestV.restingHr} bpm` });
@@ -382,6 +412,120 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
       .filter(Boolean)
       .join(' · ');
 
+  /** Progress from the earliest weigh-in to the goal; nothing when no goal is set. */
+  const goalProgressMarkup = (): string => {
+    if (goalKg === undefined) return '';
+    const goalText = imperial ? `${kgToLb(goalKg).toFixed(1)} lb` : `${fmtKg(goalKg)} kg`;
+    const unit = imperial ? 'lb' : 'kg';
+    if (!latestWeight || !earliestWeight) {
+      return `<p class="goal-progress" data-goal-progress>No weigh-ins yet · progress toward ${goalText} starts with your first weigh-in.</p>`;
+    }
+    const progress = goalProgress(earliestWeight.kg, latestWeight.kg, goalKg);
+    if (!progress) return '';
+    if (progress.reached) {
+      const gap = Math.abs(latestWeight.kg - goalKg);
+      if (gap < 0.05) {
+        return `<p class="goal-progress is-done" data-goal-progress>${icon('check', 14)} Goal reached · ${goalText}.</p>`;
+      }
+      const gapText = `${(imperial ? kgToLb(gap) : gap).toFixed(1)} ${unit}`;
+      return `<p class="goal-progress is-done" data-goal-progress>${icon('check', 14)} Goal passed · ${gapText} ${progress.direction === 'lose' ? 'below' : 'above'} your ${goalText} goal.</p>`;
+    }
+    const remaining = imperial ? kgToLb(progress.remainingKg) : progress.remainingKg;
+    return `<p class="goal-progress" data-goal-progress>${progress.percent}% of the way to ${goalText} · ${remaining.toFixed(1)} ${unit} to go.</p>`;
+  };
+
+  const availableMetrics = MEASURE_FIELDS.filter((field) =>
+    measurementHistory.some((log) => log[field.key] !== undefined)
+  );
+  const activeMetric: MeasurementKey | null = availableMetrics.some((field) => field.key === measureMetric)
+    ? measureMetric
+    : availableMetrics[0]?.key ?? null;
+  if (activeMetric) measureMetric = activeMetric;
+  const measureChanges = MEASURE_FIELDS.map((field) => ({
+    field,
+    data: bodyChange(field.key, bodySource, today, 30),
+  }));
+  const measureRows = (metric: MeasurementKey): Array<{ date: string; value: number }> =>
+    measurementHistory
+      .filter(
+        (log) =>
+          log[metric] !== undefined &&
+          log.date >= addDays(today, -(MEASURE_WINDOW - 1)) &&
+          log.date <= today
+      )
+      .map((log) => ({ date: log.date, value: log[metric]! }));
+  const measurePoints = (metric: MeasurementKey): Array<{ x: number; y: number }> => {
+    const rows = measureRows(metric);
+    if (!rows.length) return [];
+    const firstDate = rows[0].date;
+    const lastDate = rows[rows.length - 1].date;
+    const range = Math.max(1, daysBetween(firstDate, lastDate));
+    const display = (cm: number): number => (imperial ? cm / 2.54 : cm);
+    return rows.map((row) => ({
+      x: rows.length === 1 ? 0.5 : daysBetween(firstDate, row.date) / range,
+      y: display(row.value),
+    }));
+  };
+  const measureChartMarkup = (metric: MeasurementKey): string => {
+    const field = MEASURE_FIELDS.find((item) => item.key === metric) ?? MEASURE_FIELDS[0];
+    const rows = measureRows(metric);
+    if (!rows.length) {
+      return `<p class="fine fine--dim">No ${field.label.toLowerCase()} readings in the last ${MEASURE_WINDOW} days.</p>`;
+    }
+    const firstRow = rows[0];
+    const lastRow = rows[rows.length - 1];
+    const delta = rows.length >= 2 ? lastRow.value - firstRow.value : null;
+    const latestText = length(lastRow.value);
+    const changeLine =
+      delta === null
+        ? `${field.label}: one reading in the last ${MEASURE_WINDOW} days (${latestText}).`
+        : Math.abs(delta) < 0.05
+          ? `${field.label} · no change over ${MEASURE_WINDOW} days · ${latestText}.`
+          : `${field.label} · ${delta > 0 ? '+' : '−'}${length(Math.abs(delta))} over ${MEASURE_WINDOW} days · now ${latestText}.`;
+    const axis =
+      firstRow.date === lastRow.date
+        ? `<span>${escapeHtml(monthDay(firstRow.date))}</span>`
+        : `<span>${escapeHtml(monthDay(firstRow.date))}</span><span>${escapeHtml(monthDay(lastRow.date))}</span>`;
+    return `<div class="chart chart--measure"><canvas id="measure-chart" role="img" aria-label="${escapeHtml(field.label)} over the last ${MEASURE_WINDOW} days, from ${escapeHtml(monthDay(firstRow.date))} to ${escapeHtml(monthDay(lastRow.date))}."></canvas></div>
+      <div class="chart__axis">${axis}</div>
+      <p class="fine measure-change" data-measure-change>${escapeHtml(changeLine)}</p>`;
+  };
+  const measureCardBody = availableMetrics.length
+    ? `<div class="measure-grid">${measureChanges
+        .filter((row) => row.data.latest !== null)
+        .map(
+          ({ field, data }) =>
+            `<div class="measure"><span>${field.label}</span><b>${length(data.latest!)}</b><small>${escapeHtml(bodyChangeText(data, length))}</small></div>`
+        )
+        .join('')}</div>
+       <div class="chips chips--wrap measure-chips" role="group" aria-label="Choose a measurement to chart">${availableMetrics
+         .map(
+           (field) =>
+             `<button class="chip ${field.key === activeMetric ? 'is-on' : ''}" type="button" data-measure-pick="${field.key}" aria-pressed="${field.key === activeMetric}">${field.label}</button>`
+         )
+         .join('')}</div>
+       <div id="measure-chart-box" data-measure-metric="${activeMetric ?? ''}">${activeMetric ? measureChartMarkup(activeMetric) : ''}</div>
+       <button class="btn btn--ghost btn--block" type="button" data-log-measure>${icon('plus', 16)} Log measurements</button>
+       ${measurementHistory.length > 1
+         ? `<details class="measure-history">
+              <summary>History · ${measurementHistory.length} check-ins</summary>
+              <ul>${recentMeasurements
+                .map(
+                  (log) => `<li>
+                    <span>${escapeHtml(monthDay(log.date))}</span>
+                    <span>${MEASURE_FIELDS.filter((field) => log[field.key] !== undefined)
+                      .map((field) => `${field.label} ${length(log[field.key]!)}`)
+                      .join(' · ')}</span>
+                  </li>`
+                )
+                .join('')}</ul>
+            </details>`
+         : ''}`
+    : `<div class="empty empty--tight">
+         <p class="empty__body">Waist, hips, chest, arms or thighs. Track the trend, not the daily number.</p>
+         <button class="btn btn--primary" type="button" data-log-measure>${icon('plus', 16)} Log measurements</button>
+       </div>`;
+
   const weightCard =
     first && last
       ? `<div class="chart chart--weight"><canvas id="weight-chart" role="img" aria-label="${
@@ -402,11 +546,13 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
                  : `${change > 0 ? '+' : '−'}${Math.abs(imperial ? kgToLb(change) : change).toFixed(1)} ${imperial ? 'lb' : 'kg'} across ${trend.spanDays} ${trend.spanDays === 1 ? 'day' : 'days'}`
            }</span>
          </div>
+         ${goalProgressMarkup()}
          ${goalMarkup()}
          <button class="btn btn--ghost btn--block" type="button" data-log-weight>${icon('plus', 16)} Log weight</button>`
       : `<div class="empty empty--tight">
            <p class="empty__title">${hasWeights ? 'No weigh-ins in 30 days' : 'No weigh-ins yet'}</p>
            <p class="empty__body">Your profile weight is ${imperial ? `${kgToLb(getState().settings.profile.weightKg).toFixed(1)} lb` : `${fmtKg(getState().settings.profile.weightKg)} kg`}. Weekly averages beat daily noise; one weigh-in a day is enough.</p>
+           ${goalProgressMarkup()}
            ${goalMarkup()}
            <button class="btn btn--primary" type="button" data-log-weight>Log weight</button>
          </div>`;
@@ -507,35 +653,7 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
         <h2 class="card__title">${icon('ruler', 16)} Measurements</h2>
         <span class="card__meta">${latestM ? escapeHtml(monthDay(latestM.date)) : 'not logged yet'}</span>
       </div>
-      ${latestM
-        ? `<div class="measure-grid">${MEASURE_FIELDS.filter((field) => latestM[field.key] !== undefined)
-            .map((field) => {
-              const value = latestM[field.key]!;
-              const firstValue = firstM?.[field.key];
-              const delta = firstM && firstM.date !== latestM.date && firstValue !== undefined ? value - firstValue : null;
-              return `<div class="measure"><span>${field.label}</span><b>${length(value)}</b><small>${delta === null ? 'first check-in' : delta === 0 ? 'no change' : `${delta > 0 ? '+' : '−'}${length(Math.abs(delta))}`}</small></div>`;
-            })
-            .join('')}</div>
-           <button class="btn btn--ghost btn--block" type="button" data-log-measure>${icon('plus', 16)} Log measurements</button>
-           ${measurementHistory.length > 1
-             ? `<details class="measure-history">
-                  <summary>History · ${measurementHistory.length} check-ins</summary>
-                  <ul>${recentMeasurements
-                    .map(
-                      (log) => `<li>
-                        <span>${escapeHtml(monthDay(log.date))}</span>
-                        <span>${MEASURE_FIELDS.filter((field) => log[field.key] !== undefined)
-                          .map((field) => `${field.label} ${length(log[field.key]!)}`)
-                          .join(' · ')}</span>
-                      </li>`
-                    )
-                    .join('')}</ul>
-                </details>`
-             : ''}`
-        : `<div class="empty empty--tight">
-             <p class="empty__body">Waist, hips, chest, arms or thighs. Track the trend, not the daily number.</p>
-             <button class="btn btn--primary" type="button" data-log-measure>${icon('plus', 16)} Log measurements</button>
-           </div>`}
+      ${measureCardBody}
     </section>
 
     <section class="card" aria-label="Vitals">
@@ -545,7 +663,7 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
       </div>
       ${latestV
         ? `<div class="measure-grid">${vitalCells
-            .map((cell) => `<div class="measure"><span>${cell.label}</span><b>${cell.value}</b><small>${escapeHtml(monthDay(latestV.date))}</small></div>`)
+            .map((cell) => `<div class="measure"><span>${cell.label}</span><b>${cell.value}</b><small>${escapeHtml(cell.small ?? monthDay(latestV.date))}</small></div>`)
             .join('')}</div>
            <button class="btn btn--ghost btn--block" type="button" data-log-vitals>${icon('plus', 16)} Log vitals</button>
            ${vitalHistory.length > 1
@@ -711,6 +829,26 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
   host.querySelectorAll('[data-log-measure]').forEach((button) => {
     button.addEventListener('click', () => openMeasurementSheet({ date: todayKey() }));
   });
+  host.querySelectorAll<HTMLButtonElement>('[data-measure-pick]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const pick = button.dataset.measurePick as MeasurementKey;
+      if (!availableMetrics.some((field) => field.key === pick)) return;
+      measureMetric = pick;
+      host.querySelectorAll<HTMLButtonElement>('[data-measure-pick]').forEach((chip) => {
+        const on = chip.dataset.measurePick === pick;
+        chip.classList.toggle('is-on', on);
+        chip.setAttribute('aria-pressed', String(on));
+      });
+      const box = host.querySelector<HTMLElement>('#measure-chart-box');
+      if (box) {
+        releaseChart(box.querySelector<HTMLCanvasElement>('canvas'));
+        box.dataset.measureMetric = pick;
+        box.innerHTML = measureChartMarkup(pick);
+      }
+      const canvas = host.querySelector<HTMLCanvasElement>('#measure-chart');
+      if (canvas) weightChart(canvas, measurePoints(pick));
+    });
+  });
   host.querySelectorAll('[data-log-vitals]').forEach((button) => {
     button.addEventListener('click', () => openVitalsSheet({ date: todayKey() }));
   });
@@ -751,5 +889,15 @@ export function renderProgress(host: HTMLElement, days: 7 | 30, setDays: (days: 
   }
 
   const weightCanvas = host.querySelector<HTMLCanvasElement>('#weight-chart');
-  if (weightCanvas) weightChart(weightCanvas, weightPoints);
+  if (weightCanvas) {
+    weightChart(
+      weightCanvas,
+      weightPoints,
+      goalKg !== undefined
+        ? { goal: imperial ? kgToLb(goalKg) : goalKg, unit: imperial ? 'lb' : 'kg' }
+        : undefined
+    );
+  }
+  const measureCanvas = host.querySelector<HTMLCanvasElement>('#measure-chart');
+  if (measureCanvas && activeMetric) weightChart(measureCanvas, measurePoints(activeMetric));
 }

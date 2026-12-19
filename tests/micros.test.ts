@@ -33,20 +33,18 @@ describe('extra micronutrient data', () => {
   test('covers a defensible subset and leaves blocked or unknown foods absent', () => {
     expect(EXTRA_MICROS.banana?.potassium).toBe(358);
     const blocked = [
-      'apple-juice',
       'bran-flakes',
       'kefir',
       'sausage-pork',
       'sparkling-water',
       'sweet-potato-mashed',
-      'tuna-canned-in-oil',
     ];
     expect(blocked.filter((id) => EXTRA_MICROS[id])).toEqual([]);
     expect(EXTRA_MICROS['oats-dry']?.iron).toBe(4.72);
     expect(EXTRA_MICROS['tuna-canned-in-water']?.vitaminB12).toBe(2.99);
     expect(EXTRA_MICROS['white-rice-dry']?.folate).toBe(387);
-    expect(Object.keys(EXTRA_MICROS)).toHaveLength(295);
-    expect(FOODS.filter((food) => food.micros).length).toBe(295);
+    expect(Object.keys(EXTRA_MICROS)).toHaveLength(311);
+    expect(FOODS.filter((food) => food.micros).length).toBe(311);
     const without = FOODS.find((food) => !EXTRA_MICROS[food.id])!;
     expect(without).toBeDefined();
     expect(without.micros).toBeUndefined();
@@ -118,6 +116,61 @@ describe('extra micronutrient data', () => {
     expect(EXTRA_MICROS['black-coffee']?.vitaminC).toBeUndefined();
     expect(EXTRA_MICROS['mackerel-baked']?.vitaminD).toBeUndefined();
     expect(EXTRA_MICROS['sushi-rice-cooked']?.vitaminD).toBeUndefined();
+  });
+
+  test('carries the ten added label nutrients with reviewed values', () => {
+    expect(EXTRA_MICROS['banana']).toMatchObject({
+      phosphorus: 22,
+      copper: 0.08,
+      manganese: 0.27,
+      selenium: 1,
+      vitaminE: 0.1,
+      vitaminK: 0.5,
+      thiamin: 0.03,
+      riboflavin: 0.07,
+      niacin: 0.67,
+      vitaminB6: 0.37,
+    });
+    // Oils and fortified cereal show the new fat-soluble and B vitamins.
+    expect(EXTRA_MICROS['sesame-oil']).toMatchObject({ vitaminE: 1.4, vitaminK: 13.6 });
+    expect(EXTRA_MICROS['canola-oil']).toMatchObject({ vitaminE: 17.46, vitaminK: 71.3 });
+    expect(EXTRA_MICROS['weetabix']).toMatchObject({
+      phosphorus: 172,
+      copper: 0.62,
+      selenium: 5.9,
+      thiamin: 1.93,
+      riboflavin: 0.98,
+      niacin: 5.71,
+      vitaminB6: 0.46,
+      folate: 46,
+    });
+
+    // Reviewed rows that replaced earlier blocks and closed common fast-food gaps.
+    expect(EXTRA_MICROS['apple-juice']).toMatchObject({ calcium: 8, potassium: 101, vitaminC: 0.9 });
+    expect(EXTRA_MICROS['tuna-canned-in-oil']).toMatchObject({
+      phosphorus: 311,
+      selenium: 76,
+      vitaminD: 6.7,
+    });
+    expect(EXTRA_MICROS['hamburger']).toMatchObject({
+      selenium: 24.7,
+      vitaminE: 0.07,
+      niacin: 4.06,
+      folate: 66,
+    });
+    expect(EXTRA_MICROS['wholemeal-tortilla']).toMatchObject({
+      phosphorus: 346,
+      copper: 0.27,
+      selenium: 37,
+      thiamin: 0.82,
+    });
+    expect(EXTRA_MICROS['rotisserie-chicken']).toMatchObject({ selenium: 30.6, niacin: 9.4 });
+
+    // Values missing from the source row, or trace amounts that round to zero, stay absent.
+    expect(EXTRA_MICROS['sesame-oil']?.calcium).toBeUndefined();
+    expect(EXTRA_MICROS['apple-juice']?.vitaminD).toBeUndefined();
+    expect(EXTRA_MICROS['canola-oil']?.protein).toBeUndefined();
+    expect(EXTRA_MICROS['banana']?.vitaminD).toBeUndefined();
   });
 
   test('every generated row belongs to a starter food and carries only positive values', () => {

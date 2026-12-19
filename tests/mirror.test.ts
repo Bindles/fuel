@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { emptyState, getState, hydrate, hydrateMirror, migrate } from '../src/lib/store';
+import { activeProgramme, emptyState, getState, hydrate, hydrateMirror, migrate } from '../src/lib/store';
 
 const entry = {
   id: 'mirror-entry',
@@ -47,6 +47,41 @@ describe('clean mirror hydration', () => {
     const clean = migrate({ version: 3, entries: [entry] });
     hydrateMirror({ ...clean, entries: [{ id: 'broken' }] });
     expect(getState().entries).toHaveLength(0);
+  });
+
+  test('a clean mirror from before 2.4.0 is migrated so saved weeks and programmes exist', () => {
+    const clean = migrate({ version: 3, entries: [entry] });
+    expect(clean.clean).toBe(true);
+    const old: Record<string, unknown> = { ...clean, clean: true };
+    delete old.planWeeks;
+    delete old.programmes;
+    hydrateMirror(old);
+
+    expect(getState().entries).toHaveLength(1);
+    expect(getState().planWeeks).toEqual([]);
+    expect(getState().programmes).toEqual([]);
+    expect(activeProgramme()).toBeUndefined();
+  });
+
+  test('malformed saved weeks or programmes in a clean mirror fall back to migration', () => {
+    const clean = migrate({ version: 3, entries: [entry] });
+    hydrateMirror({
+      ...clean,
+      planWeeks: [
+        { id: 'week-bad', name: 'Bad', items: [{ day: 9, meal: 'lunch', foodId: 'banana', servings: 1 }], createdAt: 1, at: 1 },
+      ],
+    });
+    expect(getState().planWeeks).toEqual([]);
+    expect(getState().entries).toHaveLength(1);
+
+    hydrateMirror({
+      ...clean,
+      programmes: [
+        { id: 'p1', name: 'Bad', start: '2026-12-07', weeks: 0, days: [], active: true, createdAt: 1, at: 1 },
+      ],
+    });
+    expect(getState().programmes).toEqual([]);
+    expect(getState().entries).toHaveLength(1);
   });
 
   test('a legacy mirror migrates and upgrades the synchronous mirror once', () => {

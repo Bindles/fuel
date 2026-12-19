@@ -6,7 +6,8 @@
 import { FOODS, FOOD_BY_ID, type Food } from '../data/foods';
 import { uid } from './format';
 import { save, writeMirror } from './db';
-import { addDays, daysBetween, isDateKey, todayKey } from './date';
+import { addDays, daysBetween, isDateKey, todayKey, weekStartKey } from './date';
+import type { Programme, ProgrammeDay } from './programme';
 import {
   autoTargets,
   exerciseBurn,
@@ -115,6 +116,8 @@ export interface StrengthSession {
   /** burned calories captured when the session was saved */
   kcal: number;
   exercises: StrengthExercise[];
+  /** Routine this session was started from, so a programme can mark the day done. */
+  templateId?: string;
   at: number;
 }
 
@@ -184,6 +187,25 @@ export interface PlannedMeal {
   servings: number;
 }
 
+/** One planned item inside a saved week, relative to Monday (day 0–6). */
+export interface PlanWeekItem {
+  day: number;
+  meal: Meal;
+  recipeId?: string;
+  foodId?: string;
+  servings: number;
+}
+
+/** A named week of planned meals that can be applied to any calendar week. */
+export interface PlanWeek {
+  id: string;
+  name: string;
+  items: PlanWeekItem[];
+  createdAt: number;
+  /** Last time the week was applied, so recent weeks sort first. */
+  at: number;
+}
+
 export type BudgetMode = 'daily' | 'weekly';
 
 export interface Habits {
@@ -232,7 +254,7 @@ export interface Settings {
   /** When false, targets are derived from the profile every read. */
   manual: boolean;
   manualTargets: Targets;
-  /** Optional daily goals for the ten extra micronutrients. */
+  /** Optional daily goals for the twenty extra micronutrients. */
   microTargets: MicroTargets;
   habits: Habits;
   /** Device-local food coach preferences and restrictions. */
@@ -252,10 +274,12 @@ export interface AppState {
   fasts: Fast[];
   strength: StrengthSession[];
   templates: StrengthTemplate[];
+  programmes: Programme[];
   measurements: Measurement[];
   vitals: VitalLog[];
   notes: DailyNote[];
   plan: PlannedMeal[];
+  planWeeks: PlanWeek[];
   barcodes: BarcodeLink[];
   plates: Plate[];
   favorites: string[];
@@ -367,10 +391,12 @@ export function emptyState(): AppState {
     fasts: [],
     strength: [],
     templates: [],
+    programmes: [],
     measurements: [],
     vitals: [],
     notes: [],
     plan: [],
+    planWeeks: [],
     barcodes: [],
     plates: [],
     favorites: [],
@@ -526,6 +552,40 @@ export function migrate(raw: unknown): AppState {
           .filter((plate) => plate.items.length > 0)
       : []
   );
+  // A saved week keeps only items whose recipe or food still exists, so an
+  // old backup cannot bring back a plan row that can never be logged.
+  const planRefExists = (recipeId: string | undefined, foodId: string | undefined): boolean =>
+    recipeId !== undefined
+      ? recipeIds.has(recipeId)
+      : foodId !== undefined && (FOOD_BY_ID.has(foodId) || customIds.has(foodId));
+  const planWeeks = dedupePlanWeeks(
+    Array.isArray(data.planWeeks)
+      ? data.planWeeks
+          .map(sanitizePlanWeek)
+          .filter((week): week is PlanWeek => week !== null)
+          .map((week) => ({
+            ...week,
+            items: week.items.filter((item) => planRefExists(item.recipeId, item.foodId)),
+          }))
+          .filter((week) => week.items.length > 0)
+      : []
+  );
+  const templates = dedupeStrengthTemplates(
+    Array.isArray(data.templates)
+      ? data.templates
+          .filter(isStrengthTemplate)
+          .map(sanitizeStrengthTemplate)
+          .filter((template) => template.exercises.length > 0)
+      : []
+  );
+  const templateIds = new Set(templates.map((template) => template.id));
+  const programmes = dedupeProgrammes(
+    Array.isArray(data.programmes)
+      ? data.programmes
+          .map((programme) => sanitizeProgramme(programme, templateIds))
+          .filter((programme): programme is Programme => programme !== null)
+      : []
+  );
 
   return {
     version: 3,
@@ -546,14 +606,8 @@ export function migrate(raw: unknown): AppState {
           .map(sanitizeStrengthSession)
           .filter((session) => session.exercises.length > 0)
       : [],
-    templates: dedupeStrengthTemplates(
-      Array.isArray(data.templates)
-        ? data.templates
-            .filter(isStrengthTemplate)
-            .map(sanitizeStrengthTemplate)
-            .filter((template) => template.exercises.length > 0)
-        : []
-    ),
+    templates,
+    programmes,
     measurements: dedupeMeasurements(
       Array.isArray(data.measurements)
         ? data.measurements.filter(isMeasurement).map(sanitizeMeasurement)
@@ -574,13 +628,9 @@ export function migrate(raw: unknown): AppState {
       ? data.plan
           .filter(isPlanItem)
           .map(sanitizePlanItem)
-          .filter((item) =>
-            item.recipeId !== undefined
-              ? recipeIds.has(item.recipeId)
-              : item.foodId !== undefined &&
-                (FOOD_BY_ID.has(item.foodId) || customIds.has(item.foodId))
-          )
+          .filter((item) => planRefExists(item.recipeId, item.foodId))
       : [],
+    planWeeks,
     barcodes,
     plates,
     favorites: Array.isArray(data.favorites) ? data.favorites.filter((id) => typeof id === 'string') : [],
@@ -798,6 +848,9 @@ function sanitizeStrengthSession(session: StrengthSession): StrengthSession {
     minutes: num(session.minutes, 45, 0, 600),
     kcal: num(session.kcal, 0, 0, 10_000),
     exercises,
+    ...(typeof session.templateId === 'string' && session.templateId.trim()
+      ? { templateId: session.templateId.trim().slice(0, 80) }
+      : {}),
     at: num(session.at, 0, 0, Number.MAX_SAFE_INTEGER),
   };
 }
@@ -855,6 +908,65 @@ function dedupeStrengthTemplates(templates: StrengthTemplate[]): StrengthTemplat
   const byId = new Map<string, StrengthTemplate>();
   for (const template of templates) byId.set(template.id, template);
   return [...byId.values()].slice(0, 100);
+}
+
+const PROGRAMME_LIMIT = 20;
+
+function sanitizeProgrammeDays(raw: unknown, templateIds: ReadonlySet<string>): ProgrammeDay[] {
+  const byDay = new Map<number, ProgrammeDay>();
+  for (const value of Array.isArray(raw) ? raw.slice(0, 28) : []) {
+    if (!value || typeof value !== 'object') continue;
+    const day = value as Partial<ProgrammeDay>;
+    const weekday = Number(day.weekday);
+    if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) continue;
+    if (typeof day.routineId !== 'string' || !day.routineId) continue;
+    if (!templateIds.has(day.routineId)) continue;
+    // A later row for the same weekday replaces the earlier one.
+    byDay.set(weekday, { weekday, routineId: day.routineId.slice(0, 80) });
+  }
+  return [...byDay.values()].sort((a, b) => a.weekday - b.weekday);
+}
+
+function sanitizeProgramme(value: unknown, templateIds: ReadonlySet<string>): Programme | null {
+  if (!value || typeof value !== 'object') return null;
+  const programme = value as Partial<Programme>;
+  if (typeof programme.id !== 'string' || !programme.id || programme.id.length > 120) return null;
+  if (typeof programme.start !== 'string' || !isDateKey(programme.start)) return null;
+  const rawWeeks = Number(programme.weeks);
+  if (!Number.isFinite(rawWeeks)) return null;
+  const days = sanitizeProgrammeDays(programme.days, templateIds);
+  if (!days.length) return null;
+  return {
+    id: programme.id,
+    name:
+      typeof programme.name === 'string' && programme.name.trim()
+        ? programme.name.trim().slice(0, 80)
+        : 'My programme',
+    start: weekStartKey(programme.start),
+    weeks: Math.max(1, Math.min(52, Math.round(rawWeeks))),
+    days,
+    active: programme.active === true,
+    createdAt: num(programme.createdAt, 0, 0, Number.MAX_SAFE_INTEGER),
+    at: num(programme.at, 0, 0, Number.MAX_SAFE_INTEGER),
+  };
+}
+
+function dedupeProgrammes(programmes: Programme[]): Programme[] {
+  const byId = new Map<string, Programme>();
+  for (const programme of programmes) {
+    const current = byId.get(programme.id);
+    if (!current || programme.at > current.at) byId.set(programme.id, programme);
+  }
+  const kept = [...byId.values()]
+    .sort((a, b) => Number(b.active) - Number(a.active) || b.at - a.at)
+    .slice(0, PROGRAMME_LIMIT);
+  // Only one programme can be active; the first one in the list keeps it.
+  let activeSeen = false;
+  for (const programme of kept) {
+    if (programme.active && !activeSeen) activeSeen = true;
+    else programme.active = false;
+  }
+  return kept;
 }
 
 const MEASUREMENT_KEYS: MeasurementKey[] = ['waist', 'hips', 'chest', 'arm', 'thigh'];
@@ -1006,6 +1118,58 @@ function sanitizePlanItem(item: PlannedMeal): PlannedMeal {
   return { ...base, foodId: (item.foodId ?? '').slice(0, 80) };
 }
 
+function sanitizePlanWeekItem(value: unknown): PlanWeekItem | null {
+  if (!value || typeof value !== 'object') return null;
+  const item = value as Partial<PlanWeekItem>;
+  const day = Number(item.day);
+  if (!Number.isInteger(day) || day < 0 || day > 6) return null;
+  if (!MEALS.includes(item.meal as Meal)) return null;
+  const hasRecipe = typeof item.recipeId === 'string' && item.recipeId.length > 0;
+  const hasFood = typeof item.foodId === 'string' && item.foodId.length > 0;
+  // A saved item names exactly one source: a recipe or a single food.
+  if (hasRecipe === hasFood) return null;
+  return {
+    day,
+    meal: item.meal as Meal,
+    ...(hasRecipe
+      ? { recipeId: (item.recipeId as string).slice(0, 80) }
+      : { foodId: (item.foodId as string).slice(0, 80) }),
+    servings: Math.max(1, Math.min(12, Math.round(num(item.servings, 1, 1, 12)))),
+  };
+}
+
+function sanitizePlanWeek(value: unknown): PlanWeek | null {
+  if (!value || typeof value !== 'object') return null;
+  const week = value as Partial<PlanWeek>;
+  if (typeof week.id !== 'string' || !week.id || week.id.length > 120) return null;
+  if (!Array.isArray(week.items)) return null;
+  const items: PlanWeekItem[] = [];
+  for (const rawItem of week.items.slice(0, 200)) {
+    const item = sanitizePlanWeekItem(rawItem);
+    if (item) items.push(item);
+  }
+  if (!items.length) return null;
+  return {
+    id: week.id,
+    name:
+      typeof week.name === 'string' && week.name.trim()
+        ? week.name.trim().slice(0, 80)
+        : 'My week',
+    items,
+    createdAt: num(week.createdAt, 0, 0, Number.MAX_SAFE_INTEGER),
+    at: num(week.at, 0, 0, Number.MAX_SAFE_INTEGER),
+  };
+}
+
+function dedupePlanWeeks(weeks: PlanWeek[]): PlanWeek[] {
+  const byId = new Map<string, PlanWeek>();
+  for (const week of weeks) {
+    const current = byId.get(week.id);
+    if (!current || week.at > current.at) byId.set(week.id, week);
+  }
+  return trimPlanWeeks([...byId.values()]);
+}
+
 function isFood(value: unknown): value is Food {
   if (!value || typeof value !== 'object') return false;
   const food = value as Food;
@@ -1141,6 +1305,62 @@ function dedupeWeights(logs: WeightLog[]): WeightLog[] {
   return [...byDate.values()];
 }
 
+function isPlanWeekShape(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const week = value as Partial<PlanWeek>;
+  if (typeof week.id !== 'string' || !week.id || typeof week.name !== 'string') return false;
+  if (typeof week.createdAt !== 'number' || !Number.isFinite(week.createdAt)) return false;
+  if (typeof week.at !== 'number' || !Number.isFinite(week.at)) return false;
+  if (!Array.isArray(week.items) || !week.items.length) return false;
+  return week.items.every((raw) => {
+    if (!raw || typeof raw !== 'object') return false;
+    const item = raw as Partial<PlanWeekItem>;
+    const hasRecipe = typeof item.recipeId === 'string' && item.recipeId.length > 0;
+    const hasFood = typeof item.foodId === 'string' && item.foodId.length > 0;
+    return (
+      Number.isInteger(item.day) &&
+      (item.day as number) >= 0 &&
+      (item.day as number) <= 6 &&
+      MEALS.includes(item.meal as Meal) &&
+      hasRecipe !== hasFood &&
+      typeof item.servings === 'number' &&
+      Number.isFinite(item.servings) &&
+      item.servings >= 1 &&
+      item.servings <= 12
+    );
+  });
+}
+
+function isProgrammeShape(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const programme = value as Partial<Programme>;
+  if (typeof programme.id !== 'string' || !programme.id || typeof programme.name !== 'string') return false;
+  if (typeof programme.start !== 'string' || !isDateKey(programme.start)) return false;
+  if (
+    typeof programme.weeks !== 'number' ||
+    !Number.isInteger(programme.weeks) ||
+    programme.weeks < 1 ||
+    programme.weeks > 52
+  ) {
+    return false;
+  }
+  if (typeof programme.active !== 'boolean') return false;
+  if (typeof programme.createdAt !== 'number' || !Number.isFinite(programme.createdAt)) return false;
+  if (typeof programme.at !== 'number' || !Number.isFinite(programme.at)) return false;
+  if (!Array.isArray(programme.days) || !programme.days.length || programme.days.length > 7) return false;
+  return programme.days.every((raw) => {
+    if (!raw || typeof raw !== 'object') return false;
+    const day = raw as Partial<ProgrammeDay>;
+    return (
+      Number.isInteger(day.weekday) &&
+      (day.weekday as number) >= 0 &&
+      (day.weekday as number) <= 6 &&
+      typeof day.routineId === 'string' &&
+      day.routineId.length > 0
+    );
+  });
+}
+
 const CLEAN_RECORD_CHECKS = [
   ['entries', isEntry],
   ['workouts', isWorkout],
@@ -1158,6 +1378,10 @@ const CLEAN_RECORD_CHECKS = [
   ['favorites', (value: unknown) => typeof value === 'string'],
   ['customFoods', isFood],
   ['recipes', isRecipe],
+  // Added in 2.4.0: a mirror from before saved weeks or programmes is migrated
+  // instead of adopted, so those arrays always exist after hydration.
+  ['planWeeks', isPlanWeekShape],
+  ['programmes', isProgrammeShape],
 ] as const;
 
 /**
@@ -1525,6 +1749,8 @@ export function addStrengthSession(input: {
   name: string;
   minutes: number;
   exercises: StrengthExercise[];
+  /** Routine the workout was started from. */
+  templateId?: string;
 }): StrengthSession | null {
   const exercises = cleanStrengthExercises(input.exercises);
   if (!exercises.length) return null;
@@ -1536,6 +1762,9 @@ export function addStrengthSession(input: {
     minutes,
     kcal: exerciseBurn(3.5, state.settings.profile.weightKg, minutes),
     exercises,
+    ...(typeof input.templateId === 'string' && input.templateId.trim()
+      ? { templateId: input.templateId.trim().slice(0, 80) }
+      : {}),
     at: Date.now(),
   };
   state.strength.push(session);
@@ -1661,7 +1890,123 @@ export function touchStrengthTemplate(id: string): void {
 export function removeStrengthTemplate(id: string): void {
   const before = state.templates.length;
   state.templates = state.templates.filter((template) => template.id !== id);
-  if (state.templates.length !== before) commit();
+  let changed = state.templates.length !== before;
+  // Programmes that planned this routine lose those days; an empty
+  // programme is removed because it no longer has anything to show.
+  for (const programme of state.programmes) {
+    const days = programme.days.filter((day) => day.routineId !== id);
+    if (days.length !== programme.days.length) {
+      programme.days = days;
+      changed = true;
+    }
+  }
+  const kept = state.programmes.filter((programme) => programme.days.length > 0);
+  if (kept.length !== state.programmes.length) {
+    state.programmes = kept;
+    changed = true;
+  }
+  if (changed) commit();
+}
+
+/* ----------------------------------------------------------- programmes -- */
+
+export interface ProgrammeInput {
+  name: string;
+  start: string;
+  weeks: number;
+  days: ProgrammeDay[];
+}
+
+function cleanProgrammeInput(
+  input: ProgrammeInput
+): { name: string; start: string; weeks: number; days: ProgrammeDay[] } | null {
+  if (!input || typeof input.start !== 'string' || !isDateKey(input.start)) return null;
+  const weeksRaw = Number(input.weeks);
+  if (!Number.isFinite(weeksRaw)) return null;
+  const weeks = Math.round(weeksRaw);
+  if (weeks < 1 || weeks > 52) return null;
+  const templateIds = new Set(state.templates.map((template) => template.id));
+  const days = sanitizeProgrammeDays(input.days, templateIds);
+  if (!days.length) return null;
+  const name = typeof input.name === 'string' ? input.name.trim().slice(0, 80) : '';
+  return { name: name || 'My programme', start: weekStartKey(input.start), weeks, days };
+}
+
+/** Saved programmes: the active one first, then most recently added. */
+export function programmesSorted(): Programme[] {
+  return [...state.programmes].sort(
+    (a, b) => Number(b.active) - Number(a.active) || b.at - a.at || a.name.localeCompare(b.name)
+  );
+}
+
+export function activeProgramme(): Programme | undefined {
+  return state.programmes.find((programme) => programme.active);
+}
+
+export function programmeById(id: string): Programme | undefined {
+  return state.programmes.find((programme) => programme.id === id);
+}
+
+/**
+ * Create a programme from routines. A new programme becomes the active one so
+ * the Train card starts showing it right away; the start date snaps back to
+ * the Monday of its week.
+ */
+export function addProgramme(input: ProgrammeInput): Programme | null {
+  const clean = cleanProgrammeInput(input);
+  if (!clean) return null;
+  const at = Date.now();
+  const programme: Programme = {
+    id: `programme-${uid()}`,
+    ...clean,
+    active: true,
+    createdAt: at,
+    at,
+  };
+  for (const existing of state.programmes) existing.active = false;
+  state.programmes = dedupeProgrammes([...state.programmes, programme]);
+  commit();
+  return programmeById(programme.id) ?? null;
+}
+
+/** Change a programme's name, start, length or days in place. */
+export function updateProgramme(id: string, input: ProgrammeInput): Programme | null {
+  const programme = programmeById(id);
+  if (!programme) return null;
+  const clean = cleanProgrammeInput(input);
+  if (!clean) return null;
+  Object.assign(programme, clean);
+  commit();
+  return programme;
+}
+
+/** Make one programme the active one; the others stop being active. */
+export function setActiveProgramme(id: string): boolean {
+  const programme = programmeById(id);
+  if (!programme) return false;
+  if (!programme.active) {
+    for (const item of state.programmes) item.active = item.id === id;
+    commit();
+  }
+  return true;
+}
+
+/** Stop showing a programme on Train; saved data stays. */
+export function stopProgramme(id: string): boolean {
+  const programme = programmeById(id);
+  if (!programme) return false;
+  if (!programme.active) return true;
+  programme.active = false;
+  commit();
+  return true;
+}
+
+export function removeProgramme(id: string): Programme | null {
+  const programme = programmeById(id);
+  if (!programme) return null;
+  state.programmes = state.programmes.filter((item) => item.id !== id);
+  commit();
+  return programme;
 }
 
 /* ------------------------------------------------------------- csv import -- */
@@ -1969,6 +2314,119 @@ export function logPlannedDay(date: string): number {
     commit();
   }
   return count;
+}
+
+/* ------------------------------------------------------------ saved weeks -- */
+
+export function planWeeksSorted(): PlanWeek[] {
+  return [...state.planWeeks].sort((a, b) => b.at - a.at || a.name.localeCompare(b.name));
+}
+
+export function planWeekById(id: string): PlanWeek | undefined {
+  return state.planWeeks.find((week) => week.id === id);
+}
+
+const PLAN_WEEK_LIMIT = 50;
+
+function trimPlanWeeks(list: PlanWeek[]): PlanWeek[] {
+  if (list.length <= PLAN_WEEK_LIMIT) return list;
+  const keep = new Set(
+    [...list]
+      .sort((a, b) => b.at - a.at)
+      .slice(0, PLAN_WEEK_LIMIT)
+      .map((week) => week.id)
+  );
+  return list.filter((week) => keep.has(week.id));
+}
+
+/** Save the planned meals of one Monday–Sunday week as a named reusable week. */
+export function savePlanWeek(name: string, weekStart: string): PlanWeek | null {
+  if (!isDateKey(weekStart)) return null;
+  const weekEnd = addDays(weekStart, 6);
+  const items: PlanWeekItem[] = [];
+  for (const item of state.plan) {
+    if (item.date < weekStart || item.date > weekEnd) continue;
+    const day = daysBetween(weekStart, item.date);
+    if (day < 0 || day > 6) continue;
+    items.push({
+      day,
+      meal: item.meal,
+      ...(item.recipeId !== undefined ? { recipeId: item.recipeId } : { foodId: item.foodId }),
+      servings: item.servings,
+    });
+  }
+  if (!items.length) return null;
+  const at = Date.now();
+  const week: PlanWeek = {
+    id: `week-${uid()}`,
+    name: name.trim().slice(0, 80) || 'My week',
+    items,
+    createdAt: at,
+    at,
+  };
+  state.planWeeks = trimPlanWeeks([...state.planWeeks, week]);
+  commit();
+  return week;
+}
+
+/**
+ * Copy a saved week onto a calendar week. Replace clears only the target
+ * week's planned meals first; add keeps them. Items whose recipe or food has
+ * gone are skipped, and the saved week's last-used time moves when anything lands.
+ */
+export function applyPlanWeek(id: string, weekStart: string, replace = false): number {
+  if (!isDateKey(weekStart)) return 0;
+  const week = planWeekById(id);
+  if (!week) return 0;
+  const dates = new Set(Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)));
+  const next = replace ? state.plan.filter((item) => !dates.has(item.date)) : [...state.plan];
+  let added = 0;
+  for (const item of week.items) {
+    const valid =
+      item.recipeId !== undefined
+        ? recipeById(item.recipeId) !== undefined
+        : findFood(item.foodId) !== undefined;
+    if (!valid) continue;
+    next.push({
+      id: uid(),
+      date: addDays(weekStart, item.day),
+      meal: item.meal,
+      ...(item.recipeId !== undefined ? { recipeId: item.recipeId } : { foodId: item.foodId }),
+      servings: Math.max(1, Math.min(12, Math.round(item.servings))),
+    });
+    added++;
+  }
+  if (!added) return 0;
+  state.plan = next;
+  week.at = Date.now();
+  commit();
+  return added;
+}
+
+/** Remove a saved week and return a copy for the Undo action. */
+export function removePlanWeek(id: string): PlanWeek | null {
+  const week = planWeekById(id);
+  if (!week) return null;
+  state.planWeeks = state.planWeeks.filter((item) => item.id !== id);
+  commit();
+  return { ...week, items: week.items.map((item) => ({ ...item })) };
+}
+
+/** Put a deleted saved week back. Refuses an id that already exists. */
+export function restorePlanWeek(week: PlanWeek): boolean {
+  if (!week || typeof week.id !== 'string' || !week.id || planWeekById(week.id)) return false;
+  const items = week.items.filter((item) =>
+    item.recipeId !== undefined
+      ? recipeById(item.recipeId) !== undefined
+      : findFood(item.foodId) !== undefined
+  );
+  if (!items.length) return false;
+  state.planWeeks = trimPlanWeeks([
+    ...state.planWeeks,
+    { ...week, items: items.map((item) => ({ ...item })) },
+  ]);
+  commit();
+  return true;
 }
 
 /** Aggregate recipe ingredients and planned single foods across planned dates. */
@@ -3216,6 +3674,21 @@ export function mergeState(raw: unknown, dryRun = false): MergeCounts {
     other++;
   }
 
+  const planRefOk = (item: PlanWeekItem): boolean =>
+    item.recipeId !== undefined
+      ? recipeIds.has(item.recipeId)
+      : item.foodId !== undefined && (FOOD_BY_ID.has(item.foodId) || customIds.has(item.foodId));
+  const planWeeks = [...state.planWeeks];
+  const planWeekIds = new Set(planWeeks.map((week) => week.id));
+  for (const week of incoming.planWeeks) {
+    if (planWeekIds.has(week.id)) continue;
+    const items = week.items.filter(planRefOk);
+    if (!items.length) continue;
+    planWeekIds.add(week.id);
+    planWeeks.push({ ...week, items });
+    other++;
+  }
+
   const barcodes = [...state.barcodes];
   const barcodeIndex = new Map(barcodes.map((link, index) => [link.code, index]));
   for (const link of incoming.barcodes) {
@@ -3251,6 +3724,20 @@ export function mergeState(raw: unknown, dryRun = false): MergeCounts {
     other++;
   }
 
+  const programmes = [...state.programmes];
+  const programmeIds = new Set(programmes.map((programme) => programme.id));
+  let activeProgrammeSeen = programmes.some((programme) => programme.active);
+  for (const programme of incoming.programmes) {
+    if (programmeIds.has(programme.id)) continue;
+    const days = programme.days.filter((day) => templateIds.has(day.routineId));
+    if (!days.length) continue;
+    const active = programme.active && !activeProgrammeSeen;
+    if (active) activeProgrammeSeen = true;
+    programmeIds.add(programme.id);
+    programmes.push({ ...programme, days, active });
+    other++;
+  }
+
   const favorites = [...new Set([...state.favorites, ...incoming.favorites])];
   const portions = { ...incoming.portions, ...state.portions };
   const lastExportAt = Math.max(state.lastExportAt, incoming.lastExportAt);
@@ -3269,9 +3756,11 @@ export function mergeState(raw: unknown, dryRun = false): MergeCounts {
   state.customFoods = customFoods;
   state.recipes = recipes;
   state.plan = plan;
+  state.planWeeks = trimPlanWeeks(planWeeks);
   state.barcodes = barcodes;
   state.plates = plates;
   state.templates = templates;
+  state.programmes = dedupeProgrammes(programmes);
   state.favorites = favorites;
   state.portions = portions;
   state.lastExportAt = lastExportAt;

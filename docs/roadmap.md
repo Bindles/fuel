@@ -1,6 +1,9 @@
 # Roadmap: 15 December 2026 – 15 March 2027
 
-This is the working task list for the next three months. It turns the
+> **Status: complete.** All six cards and the release gate below are done. The following
+> release, built from [spec.md](spec.md), is tagged v2.4.0 (19 December 2026).
+
+This was the working task list for the three-month wave. It turns the
 [remaining work in the parity review](parity.md#remaining-work-in-order) and the
 [known limits](../README.md#known-limits-and-next-steps) into six deliverable cards and
 one release gate. Fuel stays local-first: no account, no server and no background network

@@ -7,8 +7,10 @@ import {
 } from '../data/exercises';
 import { lastRestSeconds, readRest, restClock, restRemaining, startRest, stopRest } from '../lib/rest';
 import { EXERCISE_HISTORY_LIMIT, exerciseHistoryKey } from '../lib/exercise-history';
-import { escapeHtml, kcal as fmtKcal, kg as fmtKg } from '../lib/format';
+import { escapeHtml, kcal as fmtKcal, kg as fmtKg, pct } from '../lib/format';
+import { programmeStatus, WEEKDAY_SHORT } from '../lib/programme';
 import {
+  activeProgramme,
   addStrengthTemplate,
   addWorkout,
   getState,
@@ -26,6 +28,7 @@ import {
 import { confirmSheet, icon, must, openSheet, toast } from '../ui/dom';
 import { openActivitySheet } from '../ui/sheets/activity';
 import { openExerciseHistorySheet } from '../ui/sheets/exercise-history';
+import { openProgrammeSheet } from '../ui/sheets/programme';
 import { openStrengthSheet } from '../ui/sheets/strength';
 
 function setLabel(count: number): string {
@@ -152,6 +155,8 @@ export function renderTrain(host: HTMLElement): void {
   const bests = allBests.slice(0, 5);
   const last = lastStrengthSession();
   const routines = strengthTemplates();
+  const programme = activeProgramme();
+  const programmeInfo = programme ? programmeStatus(programme, sessions, today) : null;
   const recent = showAllSessions ? sessions : sessions.slice(0, 5);
   const rest = readRest();
   const restLeft = rest ? restRemaining(rest) : 0;
@@ -237,6 +242,77 @@ export function renderTrain(host: HTMLElement): void {
            </section>`
         : ''
     }
+
+    <section class="card" aria-label="Training programme">
+      <div class="card__head">
+        <h2 class="card__title">${icon('calendar', 16)} Programme</h2>
+        <span class="card__meta">${
+          programme && programmeInfo
+            ? programmeInfo.state === 'active'
+              ? `Week ${programmeInfo.week} of ${programmeInfo.weeks}`
+              : programmeInfo.state === 'upcoming'
+                ? `Starts ${escapeHtml(monthDay(programmeInfo.start))}`
+                : 'Finished'
+            : state.programmes.length
+              ? `${state.programmes.length} saved · none active`
+              : 'none yet'
+        }</span>
+      </div>
+      ${
+        programme && programmeInfo
+          ? `<div class="session__top">
+               <span class="session__name">${escapeHtml(programme.name)}</span>
+               <span class="session__date">${programmeInfo.sessionsDone} of ${programmeInfo.sessionsTotal} sessions</span>
+             </div>
+             <div class="macro macro--p">
+               <div class="macro__top"><span>Sessions done</span><b>${pct(programmeInfo.sessionsDone, programmeInfo.sessionsTotal)}<i>%</i></b></div>
+               <div class="macro__bar" aria-hidden="true"><i style="width:${pct(programmeInfo.sessionsDone, programmeInfo.sessionsTotal)}%"></i></div>
+             </div>
+             <p class="fine fine--dim">${
+               programmeInfo.state === 'upcoming'
+                 ? `Week 1 starts ${escapeHtml(monthDay(programmeInfo.start))}.`
+                 : programmeInfo.state === 'ended'
+                   ? `Ended ${escapeHtml(monthDay(programmeInfo.end))}.`
+                   : `Week ${programmeInfo.week} of ${programmeInfo.weeks} · ${programmeInfo.daysDone} of ${programmeInfo.daysPlanned} done this week.`
+             }</p>
+             <ul class="items">${programmeInfo.thisWeek
+               .map((day) => {
+                 const routine = strengthTemplateById(day.routineId);
+                 const routineName = routine?.name ?? 'Routine';
+                 const tags = [
+                   day.date === today && programmeInfo.state === 'active' ? 'Today' : '',
+                   day.done ? 'Done' : '',
+                 ]
+                   .filter(Boolean)
+                   .join(' · ');
+                 return `<li class="item">
+                   <div class="item__main item__main--static">
+                     <span class="item__name">${WEEKDAY_SHORT[day.weekday]} · ${escapeHtml(routineName)}</span>
+                     <span class="item__sub">${escapeHtml(monthDay(day.date))}${tags ? ` · ${tags}` : ''}</span>
+                   </div>
+                   ${
+                     day.done
+                       ? `<span class="item__kcal" aria-label="Done">${icon('check', 15)}</span>`
+                       : !routine
+                         ? ''
+                         : programmeInfo.state === 'active'
+                           ? `<button class="btn btn--ghost btn--sm" type="button" data-start-programme-day="${day.weekday}" aria-label="Start ${escapeHtml(routineName)} for ${escapeHtml(monthDay(day.date))}">Start</button>`
+                           : ''
+                   }
+                 </li>`;
+               })
+               .join('')}</ul>
+             <p class="fine fine--dim">A day is marked done when a workout is saved on that date from the planned routine.${
+               programmeInfo.state === 'active' ? ' A future day in this week starts today.' : ''
+             }</p>`
+          : `<div class="empty empty--tight"><p class="empty__body">${
+              routines.length
+                ? 'Build a programme to put your routines on weekdays for a set number of weeks. Planned days show here with a Start button.'
+                : 'Save a workout as a routine, then build a programme to schedule it across weeks.'
+            }</p></div>`
+      }
+      <button class="btn btn--ghost btn--block" type="button" data-open-programmes>${programme ? 'Manage programmes' : routines.length ? 'Build programme' : 'Open programmes'}</button>
+    </section>
 
     <section class="card rest-card ${rest && restLeft === 0 ? 'is-done' : ''}" aria-label="Rest timer">
       <div class="card__head">
@@ -396,6 +472,21 @@ export function renderTrain(host: HTMLElement): void {
       if (!routine) return;
       // The used date moves only when the new session is saved, not on a tap.
       openStrengthSheet({ date: today, template: routine });
+    });
+  });
+  host.querySelectorAll<HTMLButtonElement>('[data-open-programmes]').forEach((button) => {
+    button.addEventListener('click', () => openProgrammeSheet());
+  });
+  host.querySelectorAll<HTMLButtonElement>('[data-start-programme-day]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (!programme || !programmeInfo) return;
+      const weekday = Number(button.dataset.startProgrammeDay);
+      const day = programmeInfo.thisWeek.find((item) => item.weekday === weekday && !item.done);
+      if (!day) return;
+      const routine = strengthTemplateById(day.routineId);
+      if (!routine) return;
+      // A planned day later this week logs on today; a past day keeps its date.
+      openStrengthSheet({ date: day.date <= today ? day.date : today, template: routine });
     });
   });
   host.querySelectorAll<HTMLButtonElement>('[data-edit-routine]').forEach((button) => {
