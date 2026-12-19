@@ -15,7 +15,7 @@ it possible to be roughly **247× smaller** than MyFitnessPal's installed app.
 No account. No server. No analytics. No spinners. Your diary is local data, not a feed.
 
 <p align="center">
-  <a href="https://fuel-n81xlm.freebuff.site"><strong>Open the live app</strong></a>
+  <a href="https://fuel.freebuff.site"><strong>Open the live app</strong></a>
   &nbsp;·&nbsp;
   <a href="https://fuel-n81xlm-preview.freebuff.site">Preview build</a>
   &nbsp;·&nbsp;
@@ -30,14 +30,14 @@ No account. No server. No analytics. No spinners. Your diary is local data, not 
 
 | Item | Detail |
 | --- | --- |
-| **Status** | v2.5.0 is tagged in the repository (2026-12-19). The public sites still host v2.3.0 until the next deploy; real-device checks remain **UNVERIFIED**. |
+| **Status** | v2.5.0 is tagged in the repository and deployed to https://fuel.freebuff.site (2026-12-19); real-device checks remain **UNVERIFIED**. |
 | **Stack** | Vite 7, strict TypeScript, vanilla DOM and IndexedDB |
 | **Data** | Local only: no account, server, analytics or cloud sync |
 | **License** | [MIT](LICENSE) |
 
 ## What's new in 2.5.0
 
-v2.5.0 is tagged. It ships the three cards from the
+v2.5.0 is shipped and deployed. It ships the three cards from the
 [v2.5.0 product spec](docs/spec-v2.5.0.md) and closes the remaining in-boundary roadmap,
 all local-first:
 
@@ -999,8 +999,15 @@ for the measured numbers.
 - `npm run build` — TypeScript strict type-check plus production build.
 - Release 2.5.0 local checks: the three spec cards pass 663 tests / 15,968 assertions across
   54 files, the strict type check, the production build and the benchmark. The tag is pushed
-  to GitHub; the public sites still serve 2.3.0 until the next deploy, and real-device checks
-  remain **UNVERIFIED**.
+  to GitHub, and both Sites environments serve the 2.5.0 build (`index-C3vXh3fN.js`, cache
+  `fuel-fa5788e6a5`) at https://fuel.freebuff.site and
+  https://fuel-n81xlm-preview.freebuff.site. Real-device checks remain **UNVERIFIED**.
+- Release 2.5.0 deployment: Sites preview (operation `5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c`)
+  and production (operation `d2d42fbd-0f30-43e6-b413-f9859deca049`) succeeded on 19 December
+  2026. HTTP checks passed for the new asset names, the recipe buttons in the settings chunk,
+  security headers, `index.html` 200, a 404 for a missing asset, SPA fallback and the new
+  service-worker cache name; the older `fuel-n81xlm.freebuff.site` URL redirects with 307.
+  No browser render or real-device check is claimed for the deployment.
 - `npm test` — 663 tests / 15,968 assertions across 54 files, covering date-key arithmetic,
   25 micronutrient keys and 314-food coverage, recipe CSV/JSON import, matching, export round
   trip and the import sheet, saved weeks, programme status and the programme builder, 30-day

@@ -61,6 +61,15 @@ stored state and backup `version` stays **3**; every change is additive and olde
   (2.93 kB gzip). Whole `dist` is 1,245,906 bytes (1,245.9 KB): installed core 791,556 bytes
   (791.6 KB) plus optional scanner 454,350 bytes (454.4 KB).
 - `bun run bench`: all checks pass.
+- Deployed on 19 December 2026 to Sites project Fuel (`39485eff-2d47-4eb3-a772-9d763ce50af5`):
+  preview operation `5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c` (07:08:16–07:08:18 UTC) and
+  production operation `d2d42fbd-0f30-43e6-b413-f9859deca049` (07:08:41–07:08:44 UTC) both
+  succeeded. https://fuel.freebuff.site and https://fuel-n81xlm-preview.freebuff.site serve
+  `index-C3vXh3fN.js` (262,004 bytes) and `settings-BPdT4n9h.js` (101,052 bytes) with the
+  recipe buttons, security headers, `index.html` 200, a 404 for a missing asset, SPA fallback
+  and service-worker cache `fuel-fa5788e6a5`; the older https://fuel-n81xlm.freebuff.site URL
+  redirects with 307 to https://fuel.freebuff.site. Checked over HTTP; no browser render is
+  claimed.
 - Real-device checks, including the new recipe file import/export check, remain
   **UNVERIFIED**; steps are in [docs/guides/development.md](docs/guides/development.md#real-device-checks).
 

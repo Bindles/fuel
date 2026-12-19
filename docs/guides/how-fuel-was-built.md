@@ -415,7 +415,10 @@ items and finished the label:
 The suite reached **663 tests / 15,968 assertions across 54 files** (`npx tsc --noEmit` clean,
 `npm run build` clean, `bun run bench` passing). Startup JS is 262.00 KB (75.80 KB gzip) and
 the whole build 1,245.9 KB, including the optional 454.4 KB scanner. Recipe file import and
-export joined the real-device gate; all nine checks remain **UNVERIFIED**.
+export joined the real-device gate; all nine checks remain **UNVERIFIED**. Both Sites
+environments deployed the v2.5.0 build on 19 December 2026 (preview completed 07:08:18 UTC,
+production 07:08:44 UTC); HTTP checks passed for `index-C3vXh3fN.js`, the security headers,
+the missing-asset 404 and the recipe buttons in the settings chunk.
 
 ---
 

@@ -179,6 +179,18 @@ release note may claim a real-device result that is not recorded there.
 - Version is **2.5.0** in `package.json` and `src/lib/version.ts`. The change is committed
   on `main`, tagged `v2.5.0`, pushed to `Bindles/fuel`, and a GitHub release is created.
 
+## Deployment (post-release)
+
+The build was deployed after the release on 19 December 2026 to both Sites environments
+(project Fuel, `39485eff-2d47-4eb3-a772-9d763ce50af5`): preview operation
+`5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c` (completed 07:08:18 UTC) and production operation
+`d2d42fbd-0f30-43e6-b413-f9859deca049` (completed 07:08:44 UTC). Production is
+https://fuel.freebuff.site (the older https://fuel-n81xlm.freebuff.site URL redirects there
+with 307); preview is https://fuel-n81xlm-preview.freebuff.site. Both serve
+`index-C3vXh3fN.js` and service-worker cache `fuel-fa5788e6a5`. HTTP checks passed for the
+new asset names, recipe buttons in the settings chunk, security headers, `index.html` 200, a
+missing-asset 404 and SPA fallback. Real-device checks remain **UNVERIFIED**.
+
 ## Out of scope for this release (deliberate differences)
 
 - Cloud sync, accounts, hosted food or menu catalogs, wearables/HealthKit, AI features and a
@@ -188,4 +200,3 @@ release note may claim a real-device result that is not recorded there.
   local file is read.
 - Starter-food values for biotin, iodine and chloride. SR Legacy has no rows for them; they
   stay label-only until a reviewed source exists.
-- Live deployment of the new build.

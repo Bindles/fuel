@@ -323,6 +323,18 @@ service worker cache name changes with the build.
 Do not upload `node_modules`, source maps or secrets. The build output contains no API keys;
 there is no server key in the app.
 
+Deployment receipts:
+
+- **v2.5.0, 19 December 2026** — Sites project Fuel (`39485eff-2d47-4eb3-a772-9d763ce50af5`).
+  Preview deploy operation `5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c` (07:08:16–07:08:18 UTC,
+  https://fuel-n81xlm-preview.freebuff.site) and production deploy operation
+  `d2d42fbd-0f30-43e6-b413-f9859deca049` (07:08:41–07:08:44 UTC,
+  https://fuel.freebuff.site; the older https://fuel-n81xlm.freebuff.site URL redirects with
+  307). Both environments serve `index-C3vXh3fN.js` (262,004 bytes),
+  `settings-BPdT4n9h.js` (101,052 bytes) and service-worker cache `fuel-fa5788e6a5`. HTTP
+  checks passed for the security headers, `index.html` 200, missing-asset 404 and SPA
+  fallback; no browser render or real-device check is claimed.
+
 ### GitHub
 
 The repository's GitHub Actions workflow runs the install, build and tests on push and pull
@@ -367,10 +379,10 @@ browser and check that it renders, the console is clean and the data paths still
 
 ## Real-device checks
 
-These checks cover browser APIs that a desktop mock cannot prove. Run them on a preview build
-of this working tree or a local production build (`npm run build`, then serve `dist/`). Do
-not use the live site for this pass: it still serves v2.3.0, which predates the v2.4.0 and v2.5.0
-cards and recipe files.
+These checks cover browser APIs that a desktop mock cannot prove. Run them on the live site
+(https://fuel.freebuff.site, v2.5.0), the preview build
+(https://fuel-n81xlm-preview.freebuff.site) or a local production build (`npm run build`, then
+serve `dist/`).
 Each check below states the device, the exact steps, the pass criteria, the fail criteria and
 what to record. Record the tester, date, device, OS and browser version next to each result.
 Until a person runs a check on that device, its result is **UNVERIFIED**, and no release note

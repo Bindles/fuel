@@ -201,6 +201,13 @@ report: 15,000 synthetic entries over 30 days build in **15–25 ms** on this ma
   1,245,906 bytes (1,245.9 KB): installed core 791,556 bytes (791.6 KB) plus optional scanner
   454,350 bytes (454.4 KB).
 - `bun run bench`: all checks pass.
+- Deployed on 19 December 2026: Sites preview operation `5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c`
+  and production operation `d2d42fbd-0f30-43e6-b413-f9859deca049` succeeded.
+  https://fuel.freebuff.site and https://fuel-n81xlm-preview.freebuff.site serve
+  `index-C3vXh3fN.js` (262,004 bytes) and `settings-BPdT4n9h.js` (101,052 bytes) with the
+  recipe buttons, security headers, `index.html` 200, missing-asset 404, SPA fallback and
+  service-worker cache `fuel-fa5788e6a5`. Checked over HTTP only; real-device checks remain
+  **UNVERIFIED**.
 - The v2.5.0 card tests cover 25 micro keys across the report, density score, targets, label
   form, importers and 39-column journal, three new reviewed food rows and 314-food coverage,
   recipe CSV/JSON parsing, matching, limits, skipped-recipe row counts, the export round trip
