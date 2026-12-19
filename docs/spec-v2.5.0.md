@@ -181,15 +181,22 @@ release note may claim a real-device result that is not recorded there.
 
 ## Deployment (post-release)
 
-The build was deployed after the release on 19 December 2026 to both Sites environments
+The final build was deployed after the release on 19 December 2026 to both Sites environments
 (project Fuel, `39485eff-2d47-4eb3-a772-9d763ce50af5`): preview operation
-`5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c` (completed 07:08:18 UTC) and production operation
-`d2d42fbd-0f30-43e6-b413-f9859deca049` (completed 07:08:44 UTC). Production is
-https://fuel.freebuff.site (the older https://fuel-n81xlm.freebuff.site URL redirects there
-with 307); preview is https://fuel-n81xlm-preview.freebuff.site. Both serve
-`index-C3vXh3fN.js` and service-worker cache `fuel-fa5788e6a5`. HTTP checks passed for the
-new asset names, recipe buttons in the settings chunk, security headers, `index.html` 200, a
-missing-asset 404 and SPA fallback. Real-device checks remain **UNVERIFIED**.
+`7d5dc045-2d82-461f-b7cc-c31fc910d6fb` (completed 07:19:42 UTC) and production operation
+`5a62cdc5-4b71-4568-815f-f951726eae42` (completed 07:20:13 UTC), replacing the first deploy
+pair (`5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c`, `d2d42fbd-0f30-43e6-b413-f9859deca049`).
+Production is https://fuel.freebuff.site (the older https://fuel-n81xlm.freebuff.site URL
+redirects there with 307); preview is https://fuel-n81xlm-preview.freebuff.site. Both serve
+`index-BQYJ0_C_.js`, `settings-Cx7KHvoW.js` and service-worker cache `fuel-b4d781f5e8`.
+HTTP checks passed for the new asset names, recipe buttons in the settings chunk, security
+headers, `index.html` 200, a missing-asset 404 and SPA fallback. A fresh desktop Chromium
+profile then loaded the live app: all five routes rendered, Settings showed v2.5.0, the
+micronutrient targets sheet had 25 fields with the new references, the nutrient report
+showed 22 of 25 with values, a recipe CSV imported with the expected preview counts and
+Export recipes round-tripped without coach trust; only the host's Cloudflare beacon was
+blocked by CSP. The `v2.5.0` tag stays at release commit `ef537b0`; the polish copy fix and
+this receipt are post-tag commits on `main`. Real-device checks remain **UNVERIFIED**.
 
 ## Out of scope for this release (deliberate differences)
 

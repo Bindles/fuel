@@ -48,28 +48,40 @@ stored state and backup `version` stays **3**; every change is additive and olde
 - `src/lib/recipe-export.ts` holds the export writer so the main bundle does not pull in the
   recipe import parser; the Settings Data card gains the two recipe buttons and updated
   copy. The recipe preview counts skipped recipes separately from skipped rows, so every row
-  of a dropped recipe is counted.
+  of a dropped recipe is counted, and the format note reads "2,000 recipes" like the other
+  limits.
 
 ### Verification — 2.5.0
 
-- `bun test`: 663 pass, 0 fail, 15,968 `expect()` calls across 54 files.
+- `bun test`: 663 pass, 0 fail, 15,969 `expect()` calls across 54 files.
 - `npx tsc --noEmit`: clean.
-- `npm run build`: clean; 339 modules transformed. Startup JS is 262.00 kB (75.80 kB gzip);
-  CSS is 76.79 kB (14.27 kB gzip); settings is 101.05 kB (27.62 kB gzip), progress is 74.19 kB
+- `npm run build`: clean; 339 modules transformed. Startup JS is 262.00 kB (75.81 kB gzip);
+  CSS is 76.79 kB (14.27 kB gzip); settings is 101.08 kB (27.62 kB gzip), progress is 74.19 kB
   (22.32 kB gzip), train is 49.90 kB (14.24 kB gzip), plan is 17.75 kB (5.57 kB gzip), foods
   is 20.07 kB (6.68 kB gzip), micro-targets is 9.05 kB (3.59 kB gzip) and scan is 6.88 kB
-  (2.93 kB gzip). Whole `dist` is 1,245,906 bytes (1,245.9 KB): installed core 791,556 bytes
+  (2.93 kB gzip). Whole `dist` is 1,245,930 bytes (1,245.9 KB): installed core 791,580 bytes
   (791.6 KB) plus optional scanner 454,350 bytes (454.4 KB).
 - `bun run bench`: all checks pass.
-- Deployed on 19 December 2026 to Sites project Fuel (`39485eff-2d47-4eb3-a772-9d763ce50af5`):
-  preview operation `5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c` (07:08:16–07:08:18 UTC) and
-  production operation `d2d42fbd-0f30-43e6-b413-f9859deca049` (07:08:41–07:08:44 UTC) both
-  succeeded. https://fuel.freebuff.site and https://fuel-n81xlm-preview.freebuff.site serve
-  `index-C3vXh3fN.js` (262,004 bytes) and `settings-BPdT4n9h.js` (101,052 bytes) with the
+- Deployed on 19 December 2026 to Sites project Fuel (`39485eff-2d47-4eb3-a772-9d763ce50af5`).
+  The final polish build used preview operation `7d5dc045-2d82-461f-b7cc-c31fc910d6fb`
+  (07:19:40–07:19:42 UTC) and production operation
+  `5a62cdc5-4b71-4568-815f-f951726eae42` (07:20:10–07:20:13 UTC), replacing the first deploy
+  pair (`5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c`, `d2d42fbd-0f30-43e6-b413-f9859deca049`).
+  https://fuel.freebuff.site and https://fuel-n81xlm-preview.freebuff.site serve
+  `index-BQYJ0_C_.js` (262,004 bytes) and `settings-Cx7KHvoW.js` (101,076 bytes) with the
   recipe buttons, security headers, `index.html` 200, a 404 for a missing asset, SPA fallback
-  and service-worker cache `fuel-fa5788e6a5`; the older https://fuel-n81xlm.freebuff.site URL
-  redirects with 307 to https://fuel.freebuff.site. Checked over HTTP; no browser render is
-  claimed.
+  and service-worker cache `fuel-b4d781f5e8`; the older https://fuel-n81xlm.freebuff.site URL
+  redirects with 307 to https://fuel.freebuff.site. The `v2.5.0` tag stays at release commit
+  `ef537b0`; the polish copy fix and receipts are post-tag commits on `main`.
+- Live browser check in desktop Chromium (fresh incognito profile, final build): https://fuel.freebuff.site loaded
+  `index-BQYJ0_C_.js` and cache `fuel-b4d781f5e8`; all five routes rendered, Settings showed
+  v2.5.0 and the 25-nutrient card, the targets sheet had 25 fields with the new references,
+  the nutrient report showed 22 of 25 with values and hid the score at 1 day, a recipe CSV
+  previewed 1 ready / 2 rows skipped / 5 rows in file and imported with toast
+  `1 recipe imported · 2 skipped`, Export recipes wrote `fuel-recipes-2026-12-19.json` without
+  coach trust, re-importing it showed 1 duplicate with Import disabled, and 390 px Settings
+  had no horizontal overflow. The only console error was the host's Cloudflare beacon blocked
+  by CSP.
 - Real-device checks, including the new recipe file import/export check, remain
   **UNVERIFIED**; steps are in [docs/guides/development.md](docs/guides/development.md#real-device-checks).
 

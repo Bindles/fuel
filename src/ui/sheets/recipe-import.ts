@@ -49,7 +49,7 @@ export function openRecipeImportSheet(options: { onImported?: () => void } = {})
       </label>
       <div class="notice">
         <p class="notice__title">Accepted formats</p>
-        <p class="notice__body">CSV columns: <b>recipe, servings, ingredient (or food_id), grams</b>, with one row per ingredient; rows with the same recipe name are grouped. JSON: an array or { "recipes": [...] } of { "name", "servings", "ingredients": [{ "foodId" or "food", "grams" }] }. Servings default to 1. Up to ${MAX_RECIPE_IMPORT} recipes, ${MAX_IMPORT_INGREDIENTS} ingredients each, ${MAX_RECIPE_INGREDIENT_ROWS.toLocaleString('en-US')} CSV rows and 2 MB.</p>
+        <p class="notice__body">CSV columns: <b>recipe, servings, ingredient (or food_id), grams</b>, with one row per ingredient; rows with the same recipe name are grouped. JSON: an array or { "recipes": [...] } of { "name", "servings", "ingredients": [{ "foodId" or "food", "grams" }] }. Servings default to 1. Up to ${MAX_RECIPE_IMPORT.toLocaleString('en-US')} recipes, ${MAX_IMPORT_INGREDIENTS} ingredients each, ${MAX_RECIPE_INGREDIENT_ROWS.toLocaleString('en-US')} CSV rows and 2 MB.</p>
       </div>
       <p class="fine fine--dim">Ingredients that match no local food, rows with bad grams or servings, and recipes whose names already exist are skipped and listed. A file may repeat a name; each recipe imports. Existing recipes are never changed. Export recipes from Settings to get a file other devices can import.</p>
       <div id="recipe-status" aria-live="polite">

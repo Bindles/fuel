@@ -458,8 +458,8 @@ the measurements that disappointed me, and the parts that remain unverified.
 | Lazy 1D barcode decoder | 454 KB / 117 KB gzip, fetched only without BarcodeDetector, on the first scanner use |
 | Static build + service worker | instant launch and offline use after the first visit |
 
-The v2.5.0 main entry is 262.00 KB (75.80 KB gzip) and the CSS is 76.79 KB (14.27 KB
-gzip); the Settings chunk is 101.05 KB (27.62 KB gzip), the Progress chunk is 74.19 KB
+The v2.5.0 main entry is 262.00 KB (75.81 KB gzip) and the CSS is 76.79 KB (14.27 KB
+gzip); the Settings chunk is 101.08 KB (27.62 KB gzip), the Progress chunk is 74.19 KB
 (22.32 KB gzip), the Train chunk is 49.90 KB (14.24 KB gzip), the Plan chunk is
 17.75 KB (5.57 KB gzip), the scan chunk is 6.88 KB (2.93 KB gzip), the foods chunk is
 20.07 KB (6.68 KB gzip), and the micronutrient-target sheet is 9.05 KB (3.59 KB gzip).
@@ -997,18 +997,35 @@ for the measured numbers.
 - `.github/workflows/ci.yml` runs `npm ci`, the production build and the full test suite on
   every push and pull request.
 - `npm run build` — TypeScript strict type-check plus production build.
-- Release 2.5.0 local checks: the three spec cards pass 663 tests / 15,968 assertions across
+- Release 2.5.0 local checks: the three spec cards pass 663 tests / 15,969 assertions across
   54 files, the strict type check, the production build and the benchmark. The tag is pushed
-  to GitHub, and both Sites environments serve the 2.5.0 build (`index-C3vXh3fN.js`, cache
-  `fuel-fa5788e6a5`) at https://fuel.freebuff.site and
+  to GitHub, and both Sites environments serve the final 2.5.0 build (`index-BQYJ0_C_.js`,
+  cache `fuel-b4d781f5e8`) at https://fuel.freebuff.site and
   https://fuel-n81xlm-preview.freebuff.site. Real-device checks remain **UNVERIFIED**.
-- Release 2.5.0 deployment: Sites preview (operation `5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c`)
-  and production (operation `d2d42fbd-0f30-43e6-b413-f9859deca049`) succeeded on 19 December
-  2026. HTTP checks passed for the new asset names, the recipe buttons in the settings chunk,
-  security headers, `index.html` 200, a 404 for a missing asset, SPA fallback and the new
-  service-worker cache name; the older `fuel-n81xlm.freebuff.site` URL redirects with 307.
-  No browser render or real-device check is claimed for the deployment.
-- `npm test` — 663 tests / 15,968 assertions across 54 files, covering date-key arithmetic,
+- Release 2.5.0 deployment: the polish build replaced the first deploy on 19 December 2026.
+  Sites preview operation `7d5dc045-2d82-461f-b7cc-c31fc910d6fb` (07:19:40–07:19:42 UTC) and
+  production operation `5a62cdc5-4b71-4568-815f-f951726eae42` (07:20:10–07:20:13 UTC)
+  succeeded after the earlier pair (`5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c`,
+  `d2d42fbd-0f30-43e6-b413-f9859deca049`). Both environments serve `index-BQYJ0_C_.js`
+  (262,004 bytes), `settings-Cx7KHvoW.js` (101,076 bytes) and service-worker cache
+  `fuel-b4d781f5e8`. HTTP checks passed for the security headers, `index.html` 200,
+  missing-asset 404 and SPA fallback; production returned 404 for the old settings chunk;
+  the older `fuel-n81xlm.freebuff.site` URL redirects with 307. The `v2.5.0` tag points at
+  the release commit `ef537b0`; the polish copy fix and these receipts are post-tag commits
+  on `main`.
+- Release 2.5.0 live browser check (desktop Chromium, fresh profile, 19 December 2026):
+  https://fuel.freebuff.site loaded `index-BQYJ0_C_.js` with service-worker cache
+  `fuel-b4d781f5e8`; Today, Plan, Train, Progress and Settings rendered; Settings showed
+  v2.5.0 and the 25-nutrient card; the micronutrient targets sheet had 25 fields with the
+  new references (pantothenic acid 5 mg, biotin 30 µg, choline 550 mg, iodine 150 µg,
+  chloride 2,300 mg); the nutrient report showed 22 of 25 have values and hid the density
+  score at 1 logged day; a recipe CSV previewed 1 ready, 2 rows skipped and 5 rows in file,
+  imported with toast `1 recipe imported · 2 skipped`; Export recipes wrote
+  `fuel-recipes-2026-12-19.json` (kind `recipes`, version 1, food names, no coach trust), and
+  re-importing it showed 1 duplicate with Import disabled; the 390 px Settings view had no
+  horizontal overflow. The only console error was the host's Cloudflare beacon blocked by
+  CSP. Real-device checks remain **UNVERIFIED**.
+- `npm test` — 663 tests / 15,969 assertions across 54 files, covering date-key arithmetic,
   25 micronutrient keys and 314-food coverage, recipe CSV/JSON import, matching, export round
   trip and the import sheet, saved weeks, programme status and the programme builder, 30-day
   body-change windows, goal progress and the goal-line chart,

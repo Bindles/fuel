@@ -191,23 +191,29 @@ report: 15,000 synthetic entries over 30 days build in **15–25 ms** on this ma
 
 ## Verification
 
-- `bun test`: **663 pass, 0 fail** across 54 files (15,968 assertions).
+- `bun test`: **663 pass, 0 fail** across 54 files (15,969 assertions).
 - `npx tsc --noEmit`: clean.
-- `npm run build`: clean; 339 modules transformed. Startup JS is 262.00 kB (75.80 kB gzip);
+- `npm run build`: clean; 339 modules transformed. Startup JS is 262.00 kB (75.81 kB gzip);
   CSS is 76.79 kB (14.27 kB gzip); the lazy progress chunk is 74.19 kB (22.32 kB gzip),
-  settings is 101.05 kB (27.62 kB gzip), train is 49.90 kB (14.24 kB gzip), plan is 17.75 kB
+  settings is 101.08 kB (27.62 kB gzip), train is 49.90 kB (14.24 kB gzip), plan is 17.75 kB
   (5.57 kB gzip), scan is 6.88 kB (2.93 kB gzip), the foods form is 20.07 kB (6.68 kB gzip),
   and the micronutrient-target sheet is 9.05 kB (3.59 kB gzip). The whole `dist` is
-  1,245,906 bytes (1,245.9 KB): installed core 791,556 bytes (791.6 KB) plus optional scanner
+  1,245,930 bytes (1,245.9 KB): installed core 791,580 bytes (791.6 KB) plus optional scanner
   454,350 bytes (454.4 KB).
 - `bun run bench`: all checks pass.
-- Deployed on 19 December 2026: Sites preview operation `5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c`
-  and production operation `d2d42fbd-0f30-43e6-b413-f9859deca049` succeeded.
+- Deployed on 19 December 2026: final build preview operation
+  `7d5dc045-2d82-461f-b7cc-c31fc910d6fb` and production operation
+  `5a62cdc5-4b71-4568-815f-f951726eae42` succeeded, after the first pair
+  `5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c` and `d2d42fbd-0f30-43e6-b413-f9859deca049`.
   https://fuel.freebuff.site and https://fuel-n81xlm-preview.freebuff.site serve
-  `index-C3vXh3fN.js` (262,004 bytes) and `settings-BPdT4n9h.js` (101,052 bytes) with the
+  `index-BQYJ0_C_.js` (262,004 bytes) and `settings-Cx7KHvoW.js` (101,076 bytes) with the
   recipe buttons, security headers, `index.html` 200, missing-asset 404, SPA fallback and
-  service-worker cache `fuel-fa5788e6a5`. Checked over HTTP only; real-device checks remain
-  **UNVERIFIED**.
+  service-worker cache `fuel-b4d781f5e8`. A fresh desktop Chromium profile loaded the live app:
+  all five routes rendered, Settings showed v2.5.0, the targets sheet had 25 fields with the
+  new references, the nutrient report showed 22 of 25 with values, and a recipe CSV
+  import/export round trip worked; the only console error was the host's Cloudflare beacon
+  blocked by CSP. The `v2.5.0` tag stays at release commit `ef537b0`; the polish copy fix and
+  receipts are post-tag commits on `main`. Real-device checks remain **UNVERIFIED**.
 - The v2.5.0 card tests cover 25 micro keys across the report, density score, targets, label
   form, importers and 39-column journal, three new reviewed food rows and 314-food coverage,
   recipe CSV/JSON parsing, matching, limits, skipped-recipe row counts, the export round trip

@@ -464,6 +464,7 @@ describe('recipe import sheet', () => {
 
     const panel = document.querySelector('.sheet--import');
     expect(panel?.textContent).toContain('Accepted formats');
+    expect(panel?.textContent).toContain('Up to 2,000 recipes, 200 ingredients each, 5,000 CSV rows and 2 MB.');
     expect(panel?.textContent).toContain('one row per ingredient');
     expect(panel?.textContent).toContain('does not upload it');
 

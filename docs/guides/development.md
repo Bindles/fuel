@@ -281,7 +281,7 @@ The current measured numbers are:
 
 | Item | Current |
 | --- | --- |
-| Startup JS | 262.00 KB (75.80 KB gzip) |
+| Startup JS | 262.00 KB (75.81 KB gzip) |
 | CSS | 76.79 KB (14.27 KB gzip) |
 | First-screen JS + CSS | 338.8 KB (90.1 KB gzip) |
 | Installed offline core | 791.6 KB |
@@ -326,14 +326,20 @@ there is no server key in the app.
 Deployment receipts:
 
 - **v2.5.0, 19 December 2026** — Sites project Fuel (`39485eff-2d47-4eb3-a772-9d763ce50af5`).
-  Preview deploy operation `5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c` (07:08:16–07:08:18 UTC,
+  The final polish build: preview deploy operation
+  `7d5dc045-2d82-461f-b7cc-c31fc910d6fb` (07:19:40–07:19:42 UTC,
   https://fuel-n81xlm-preview.freebuff.site) and production deploy operation
-  `d2d42fbd-0f30-43e6-b413-f9859deca049` (07:08:41–07:08:44 UTC,
+  `5a62cdc5-4b71-4568-815f-f951726eae42` (07:20:10–07:20:13 UTC,
   https://fuel.freebuff.site; the older https://fuel-n81xlm.freebuff.site URL redirects with
-  307). Both environments serve `index-C3vXh3fN.js` (262,004 bytes),
-  `settings-BPdT4n9h.js` (101,052 bytes) and service-worker cache `fuel-fa5788e6a5`. HTTP
-  checks passed for the security headers, `index.html` 200, missing-asset 404 and SPA
-  fallback; no browser render or real-device check is claimed.
+  307), after the first pair `5c3c4783-c32a-4da1-b94b-2f7eb21a2e0c` and
+  `d2d42fbd-0f30-43e6-b413-f9859deca049`. Both environments serve `index-BQYJ0_C_.js`
+  (262,004 bytes), `settings-Cx7KHvoW.js` (101,076 bytes) and service-worker cache
+  `fuel-b4d781f5e8`. HTTP checks passed for the security headers, `index.html` 200,
+  missing-asset 404 and SPA fallback. A fresh desktop Chromium profile loaded the live app,
+  rendered all five routes, showed v2.5.0 and 25 micronutrient fields, and completed a recipe
+  CSV import plus export/re-import round trip with no app console errors. The `v2.5.0` tag
+  stays at release commit `ef537b0`; the polish copy fix and receipts are post-tag commits on
+  `main`. Real-device checks remain **UNVERIFIED**.
 
 ### GitHub
 

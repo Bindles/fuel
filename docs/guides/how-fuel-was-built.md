@@ -412,13 +412,17 @@ items and finished the label:
   ids and names from a separate small module, so the main bundle does not pull in the import
   parser; coach trust never leaves the device.
 
-The suite reached **663 tests / 15,968 assertions across 54 files** (`npx tsc --noEmit` clean,
-`npm run build` clean, `bun run bench` passing). Startup JS is 262.00 KB (75.80 KB gzip) and
+The suite reached **663 tests / 15,969 assertions across 54 files** (`npx tsc --noEmit` clean,
+`npm run build` clean, `bun run bench` passing). Startup JS is 262.00 KB (75.81 KB gzip) and
 the whole build 1,245.9 KB, including the optional 454.4 KB scanner. Recipe file import and
 export joined the real-device gate; all nine checks remain **UNVERIFIED**. Both Sites
-environments deployed the v2.5.0 build on 19 December 2026 (preview completed 07:08:18 UTC,
-production 07:08:44 UTC); HTTP checks passed for `index-C3vXh3fN.js`, the security headers,
-the missing-asset 404 and the recipe buttons in the settings chunk.
+environments deployed the final v2.5.0 build on 19 December 2026 (preview completed
+07:19:42 UTC, production 07:20:13 UTC, replacing the first deploy pair); HTTP checks passed
+for `index-BQYJ0_C_.js`, the security headers, the missing-asset 404 and the recipe buttons
+in the settings chunk. A fresh desktop Chromium profile then loaded the live app, rendered
+all five routes and completed a recipe CSV import/export round trip; the only console error
+was the host's Cloudflare beacon blocked by CSP. The `v2.5.0` tag stays at release commit
+`ef537b0`; the polish copy fix and receipts are post-tag commits on `main`.
 
 ---
 
@@ -548,7 +552,7 @@ camera scan and photo decode, reload persistence, print and recipe file import/e
 [real-device check plan](development.md#real-device-checks). The encrypted-folder reload also
 still needs a real browser check.
 
-The test suite is **663 tests / 15,968 assertions** across 54 files, using Bun's test runner
+The test suite is **663 tests / 15,969 assertions** across 54 files, using Bun's test runner
 and happy-dom. It covers:
 
 - date arithmetic and local-time keys,
