@@ -49,6 +49,12 @@ const NUTRIENT_IDS: Record<string, keyof ExtraMicros> = {
   '1175': 'vitaminB6',
   '1178': 'vitaminB12',
   '1190': 'folate',
+  '1170': 'pantothenicAcid',
+  '1176': 'biotin',
+  '1180': 'choline',
+  '1100': 'iodine',
+  // SR Legacy has no chloride rows, and its iodine and biotin coverage is empty,
+  // so those keys stay absent from starter foods and come only from labels.
 };
 const BASE_IDS: Record<string, 'kcal' | 'p' | 'c' | 'f' | 'sugar' | 'satFat' | 'sodium'> = {
   '1008': 'kcal',
@@ -322,6 +328,11 @@ const MANUAL: Record<string, ManualMatch> = {
   'burger-bun': { fdcId: '172796', description: 'Rolls, hamburger or hotdog, plain', note: 'plain hamburger bun; matching sodium and close macros' },
   'hot-dog-bun': { fdcId: '172796', description: 'Rolls, hamburger or hotdog, plain', note: 'plain hot dog bun; matching sodium and close macros' },
   'wholemeal-tortilla': { fdcId: '174081', description: 'Tortillas, ready-to-bake or -fry, whole wheat', note: 'whole-wheat tortilla; matching sodium, sugar and sat fat, close macros' },
+  // Labels added in the 2.5.0 pass. Each row was checked against its exact
+  // source description, closest common food and macro distance.
+  'sweetcorn-canned': { fdcId: '169216', description: 'Corn, sweet, yellow, canned, vacuum pack, regular pack', note: 'canned vacuum-pack corn; closest generic canned row, close macros' },
+  'white-bread-roll': { fdcId: '172795', description: 'Rolls, french', note: 'french roll; closest white roll row, close macros' },
+  'baguette': { fdcId: '172675', description: 'Bread, french or vienna (includes sourdough)', note: 'french/vienna bread row used for sourdough too; macros at the 0.8 macro ceiling' },
 };
 
 function main(): void {

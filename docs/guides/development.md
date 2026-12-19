@@ -70,7 +70,9 @@ src/lib/body-progress.ts    30-day body changes and goal progress (pure)
 src/lib/adaptive-target.ts  maintenance-based target suggestion (pure)
 src/lib/product-import.ts   product/menu CSV and JSON import, per-serving conversion (pure)
 src/lib/health-import.ts    health CSV parsing, validation and merge plan (pure)
-src/lib/csv.ts              shared CSV parsing for tracker, product and health imports (pure)
+src/lib/recipe-import.ts    recipe CSV/JSON parsing, matching, preview plan and limits (pure)
+src/lib/recipe-export.ts    portable recipe JSON without coach trust (pure)
+src/lib/csv.ts              shared CSV parsing for tracker, product, health and recipe imports (pure)
 src/lib/goal-presets.ts     maintain/cut/bulk/high-protein target presets (pure)
 src/lib/streaks.ts          current, best and monthly logging streaks (pure)
 src/lib/multi-day.ts        next-seven-days window and multi-select helpers (pure)
@@ -79,11 +81,11 @@ src/lib/recipes.ts          ingredient maths and per-serving Food derivation (pu
 src/lib/search.ts           pair index, scoring, widening, edits, synonyms (pure)
 src/lib/coach/*.ts          restrictions, safety, What fits, weekly review (pure)
 src/data/foods.ts           448 curated foods and household portions
-src/data/micronutrients.ts  generated USDA extra micros for 311 foods
+src/data/micronutrients.ts  generated USDA extra micros for 314 foods
 src/data/activities.ts      MET table
 src/data/exercises.ts       strength library, volume and PRs (pure)
 src/views/*.ts              Today (eager), Plan, Train, Progress, Settings (lazy)
-src/ui/sheets/*.ts          food, recipe, activity, strength, weight, plan-weeks, programme, notes, onboarding…
+src/ui/sheets/*.ts          food, recipe, activity, strength, weight, plan-weeks, programme, recipe-import, notes, onboarding…
 tests/*.test.ts             unit, integration and built-output tests
 scripts/bench.ts            benchmark and assertions
 scripts/build-micronutrients.ts USDA SR Legacy matcher and generated map
@@ -220,7 +222,7 @@ npm run build                         # includes the strict type check
 npm run bench
 ```
 
-The suite uses Bun's test runner and happy-dom. It currently has **646 tests across 53 files**.
+The suite uses Bun's test runner and happy-dom. It currently has **663 tests across 54 files**.
 Test files are grouped by behaviour, not by file:
 
 | File | Focus |
@@ -248,6 +250,7 @@ Test files are grouped by behaviour, not by file:
 | `shipped.test.ts` | shipped source/version consistency |
 | `production-assets.test.ts` | manifest, icons and inline-script policy |
 | `product-import.test.ts` | product/menu CSV and JSON, per-serving conversion, kJ, explicit zeros, validation, duplicates, barcode links, one-commit save |
+| `recipe-import.test.ts` | recipe CSV/JSON grouping, id and name matching, custom foods, limits and errors, export round trip, store action, sheet preview and import |
 | `plan-any-food.test.ts` | single-food plans, migration, logging, shopping list, missing foods, typo search |
 | `adaptive-target.test.ts` | thresholds, floors, goal directions, apply-to-manual-targets |
 | `health-import.test.ts` | health CSV columns, units, ranges, existing data, preview plan, one-commit save |
@@ -278,11 +281,11 @@ The current measured numbers are:
 
 | Item | Current |
 | --- | --- |
-| Startup JS | 251.19 KB (73.41 KB gzip) |
+| Startup JS | 262.00 KB (75.80 KB gzip) |
 | CSS | 76.79 KB (14.27 KB gzip) |
-| First-screen JS + CSS | 328.0 KB (87.7 KB gzip) |
-| Installed offline core | 765.4 KB |
-| Whole build | 1,219.8 KB |
+| First-screen JS + CSS | 338.8 KB (90.1 KB gzip) |
+| Installed offline core | 791.6 KB |
+| Whole build | 1,245.9 KB |
 | Lazy barcode decoder | 454 KB (117 KB gzip), not installed |
 
 Treat these as a budget, not a target to fill. A change that adds a dependency to the eager
@@ -348,9 +351,9 @@ Run this before publishing a build:
 8. **Update** — with two tabs open, confirm the update waits for the last tab and that the
    Reload button does not strand the other tab.
 9. **Data** — export JSON, import it into a clean profile, merge a second file and confirm no
-   duplicate ids. Exercise a malformed file and confirm refusal. Preview a small product CSV
-   and health CSV in **Settings → Data**, confirm the counts, and import; confirm duplicate
-   or existing rows are kept.
+   duplicate ids. Exercise a malformed file and confirm refusal. Preview a small product CSV,
+   health CSV and recipe CSV/JSON in **Settings → Data**, confirm the counts, and import;
+   confirm duplicate or existing rows are kept, and export and re-import the recipes.
 10. **Camera fallback** — type a barcode, link it to a food, scan it again. Try an unknown
     code: the label form must open with the barcode attached. Check **Find it online**, **Link
     a food** and that saving links the code. Live camera is a manual check on a real device.
@@ -366,7 +369,8 @@ browser and check that it renders, the console is clean and the data paths still
 
 These checks cover browser APIs that a desktop mock cannot prove. Run them on a preview build
 of this working tree or a local production build (`npm run build`, then serve `dist/`). Do
-not use the live site for this pass: it still serves v2.3.0, which predates the v2.4.0 cards.
+not use the live site for this pass: it still serves v2.3.0, which predates the v2.4.0 and v2.5.0
+cards and recipe files.
 Each check below states the device, the exact steps, the pass criteria, the fail criteria and
 what to record. Record the tester, date, device, OS and browser version next to each result.
 Until a person runs a check on that device, its result is **UNVERIFIED**, and no release note
@@ -382,6 +386,7 @@ may claim a real-device result that is not recorded here.
 | Camera scan and photo decode | Android Chrome with BarcodeDetector; iOS Safari or desktop without it for the fallback decoder | — | **UNVERIFIED** |
 | Reload persistence | Desktop Chromium and iPhone Safari | — | **UNVERIFIED** |
 | Print | Desktop Chromium and Firefox, A4 and Letter preview | — | **UNVERIFIED** |
+| Recipe file import/export | Two browsers or devices, one without a custom food used by the exported recipe | — | **UNVERIFIED** |
 
 ### Folder picker
 
@@ -496,6 +501,34 @@ rejects it.
 **Record:** OS, Firefox version, the downloaded file name, and the exact step if it failed.
 
 Result: **UNVERIFIED** — no real Firefox run recorded.
+
+### Recipe file import and export
+
+**Device:** Two browser profiles or devices (for example desktop Chromium and iPhone Safari),
+with one recipe that uses a custom food; the second profile does not have that custom food.
+
+1. On the first device, create or import a recipe with a starter food and a custom food, then
+   choose **Settings → Data → Export recipes**. Confirm `fuel-recipes-YYYY-MM-DD.json`
+   downloads (or opens the share sheet where the browser offers one).
+2. On the second device or profile, open **Settings → Data → Import recipes** and pick the
+   exported file with the real file picker. Confirm the preview lists the recipe as ready and
+   the custom-food ingredient as skipped with the message `No local food matches`.
+3. Choose **Import recipes**. Confirm the recipe appears under Recipes with the starter
+   ingredient, correct servings and derived nutrition, and is marked as not coach-checked.
+4. Import the same file again. Confirm it reports no new recipes and keeps the import button
+   disabled. Choose a non-CSV/JSON file and confirm a readable error.
+
+**Pass:** the export file downloads or shares; the second device previews it before writing;
+the missing custom food is listed as a skipped ingredient instead of failing the recipe; the
+imported recipe is loggable with the remaining ingredients; a second try has nothing new.
+
+**Fail:** no file is produced, the picker cannot select it, the preview crashes or hides the
+skipped ingredient, the recipe is not saved, or the second try duplicates it.
+
+**Record:** devices, OS and browser versions, file name, ready and skipped counts, and the
+message shown for the missing custom food.
+
+Result: **UNVERIFIED** — no two-device recipe file run recorded.
 
 ### Camera scan and photo decode
 
@@ -637,8 +670,8 @@ the browser print dialog is the PDF path. Test with a real print preview when ch
 
 The development host cannot verify every platform. These remain manual checks:
 
-- the folder picker, two tabs, iPhone share sheet and Firefox download — see
-  [Real-device checks](#real-device-checks),
+- the folder picker, two tabs, iPhone share sheet, Firefox download and recipe file
+  import/export — see [Real-device checks](#real-device-checks),
 - progress photos: capture, downscale, reload and local-only backup exclusion,
 - camera scan and photo decode: live detection, the real ZXing fallback decoder, torch and
   photo decoding,
@@ -646,9 +679,9 @@ The development host cannot verify every platform. These remain manual checks:
 - print: the system print dialog, paper output and A4/Letter PDF previews,
 - iOS Safari install and standalone launch,
 - an import through a real file picker from an externally edited file, including product
-  and health CSV files (the import buttons were clicked in Chromium with programmatic file
-  selection and the seeded state was restored; the real OS picker with an external file
-  remains manual),
+  CSV/JSON, recipe CSV/JSON and health CSV files (the import buttons were clicked in
+  Chromium with programmatic file selection and the seeded state was restored; the real OS
+  picker with an external file remains manual),
 - screen-reader traversal,
 - live deployment behaviour on a phone with a flaky connection.
 

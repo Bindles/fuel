@@ -119,9 +119,19 @@ describe('referenceIntakes', () => {
     expect(woman.riboflavin).toMatchObject({ value: 1.1, unit: 'mg' });
     expect(woman.niacin).toMatchObject({ value: 14, unit: 'mg' });
     expect(woman.vitaminB6).toMatchObject({ value: 1.3, unit: 'mg' });
+    expect(woman.pantothenicAcid).toMatchObject({ value: 5, unit: 'mg', direction: 'goal' });
+    expect(woman.biotin).toMatchObject({ value: 30, unit: 'µg', direction: 'goal' });
+    expect(woman.choline).toMatchObject({ value: 425, unit: 'mg', direction: 'goal' });
+    expect(woman.iodine).toMatchObject({ value: 150, unit: 'µg', direction: 'goal' });
+    expect(woman.chloride).toMatchObject({ value: 2300, unit: 'mg', direction: 'goal' });
 
     const man = referenceIntakes({ ...profile, sex: 'male', age: 35 });
     expect(man.manganese.value).toBe(2.3);
+    expect(man.choline.value).toBe(550);
+    expect(man.pantothenicAcid.value).toBe(5);
+    expect(man.biotin.value).toBe(30);
+    expect(man.iodine.value).toBe(150);
+    expect(man.chloride.value).toBe(2300);
     expect(man.vitaminK.value).toBe(120);
     expect(man.thiamin.value).toBe(1.2);
     expect(man.riboflavin.value).toBe(1.3);
@@ -344,7 +354,7 @@ describe('micronutrient density score', () => {
     expect(report.density.available).toBe(true);
     expect(report.density.score).toBe(67);
     expect(report.density.nutrients).toBe(3);
-    expect(report.density.nutrientsTotal).toBe(20);
+    expect(report.density.nutrientsTotal).toBe(25);
     expect(report.density.loggedDays).toBe(3);
     expect(report.density.avgKcal).toBe(2000);
     expect(report.density.parts.map((part) => part.key)).toEqual(['calcium', 'iron', 'vitaminC']);

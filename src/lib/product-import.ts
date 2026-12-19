@@ -183,6 +183,17 @@ const FIELD_ALIASES: Record<Field, readonly string[]> = {
     'folic acid ug',
     'folic acid mcg',
   ],
+  pantothenicAcid: [
+    'pantothenic acid',
+    'pantothenic acid mg',
+    'pantothenate',
+    'vitamin b5',
+    'vitamin b5 mg',
+  ],
+  biotin: ['biotin', 'biotin ug', 'biotin mcg', 'vitamin b7', 'vitamin b7 ug', 'vitamin b7 mcg'],
+  choline: ['choline', 'choline mg'],
+  iodine: ['iodine', 'iodine ug', 'iodine mcg'],
+  chloride: ['chloride', 'chloride mg'],
 };
 
 const FIELD_LABEL: Record<Field, string> = {
@@ -219,6 +230,11 @@ const FIELD_LABEL: Record<Field, string> = {
   vitaminB6: 'Vitamin B6',
   vitaminB12: 'Vitamin B12',
   folate: 'Folate',
+  pantothenicAcid: 'Pantothenic acid',
+  biotin: 'Biotin',
+  choline: 'Choline',
+  iodine: 'Iodine',
+  chloride: 'Chloride',
 };
 
 const REQUIRED_FIELDS: readonly Field[] = ['name', 'kcal', 'protein', 'carbs', 'fat'];

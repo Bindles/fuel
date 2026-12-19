@@ -5,6 +5,65 @@ cache name is derived from the build, so every deploy gets its own cache without
 
 This changelog starts at 2.1.1; earlier tags are available in git history.
 
+## 2.5.0 — 2026-12-19
+
+The three cards in the [v2.5.0 product spec](docs/spec-v2.5.0.md) close the remaining
+in-boundary roadmap, all local-first: no account, server or background network call. The
+stored state and backup `version` stays **3**; every change is additive and older saves load.
+
+### Added — product spec cards
+
+- **Full-label micronutrients.** The extra set grows from 20 to **25**: pantothenic acid (B5),
+  biotin (B7), choline, iodine and chloride join the list. Daily references are 5 mg, 30 µg,
+  425 women / 550 men mg, 150 µg and 2,300 mg (chloride is an essential nutrient, so it uses
+  the goal tone). The generator reads SR Legacy nutrient ids 1170, 1176, 1180 and 1100; the
+  2018-04 release has rows for pantothenic acid and choline only, so biotin, iodine and
+  chloride stay label-only and are never filled with invented values.
+- **Wider USDA coverage.** Three reviewed manual rows join the generator: canned sweetcorn
+  (vacuum-pack yellow corn, macro 0.55), white bread roll (French roll, 0.24) and baguette
+  (French/Vienna bread, 0.79, the same row already used for sourdough). Coverage rises from
+  311 to **314 of 448** starter foods: 274 carry pantothenic acid and 266 carry choline. The
+  five blocked foods stay blocked and `avocado-oil` stays absent because its source row has
+  no extra values.
+- **Recipe import and export.** **Settings → Data** gains **Import recipes** and **Export
+  recipes**. A local CSV (`recipe, servings, ingredient or food_id, grams`, one row per
+  ingredient) or JSON (array or `{ "recipes": [...] }`) file is matched against starter and
+  custom foods by id then exact name. CSV rows group by recipe; duplicate ingredient lines
+  merge; names already saved, unknown foods, bad grams and bad or conflicting servings are
+  listed and skipped, while repeated names inside one file import as separate recipes;
+  limits are 2,000 recipes, 200 ingredients each, 5,000 CSV rows and 2 MB. A preview comes
+  before one-commit save, and imported recipes start with unknown coach trust.
+  Export writes `fuel-recipes-<date>.json` with each ingredient's food id and name and no
+  coach trust; another device matches starter foods by id or name and lists a missing custom
+  food as a skipped ingredient instead of failing the recipe.
+
+### Changed — 2.5.0
+
+- The 25 keys flow through the nutrient report, density score (total 25), trend, custom
+  targets, custom-food form, product CSV/JSON import, tracker CSV import and the CSV journal
+  (now 39 columns: `pantothenic_acid_mg`, `biotin_ug`, `choline_mg`, `iodine_ug`,
+  `chloride_mg`).
+- Product-import and tracker-import aliases cover `pantothenic acid` / `vitamin b5`, `biotin`
+  / `vitamin b7`, `choline`, `iodine` and `chloride`.
+- `src/lib/recipe-export.ts` holds the export writer so the main bundle does not pull in the
+  recipe import parser; the Settings Data card gains the two recipe buttons and updated
+  copy. The recipe preview counts skipped recipes separately from skipped rows, so every row
+  of a dropped recipe is counted.
+
+### Verification — 2.5.0
+
+- `bun test`: 663 pass, 0 fail, 15,968 `expect()` calls across 54 files.
+- `npx tsc --noEmit`: clean.
+- `npm run build`: clean; 339 modules transformed. Startup JS is 262.00 kB (75.80 kB gzip);
+  CSS is 76.79 kB (14.27 kB gzip); settings is 101.05 kB (27.62 kB gzip), progress is 74.19 kB
+  (22.32 kB gzip), train is 49.90 kB (14.24 kB gzip), plan is 17.75 kB (5.57 kB gzip), foods
+  is 20.07 kB (6.68 kB gzip), micro-targets is 9.05 kB (3.59 kB gzip) and scan is 6.88 kB
+  (2.93 kB gzip). Whole `dist` is 1,245,906 bytes (1,245.9 KB): installed core 791,556 bytes
+  (791.6 KB) plus optional scanner 454,350 bytes (454.4 KB).
+- `bun run bench`: all checks pass.
+- Real-device checks, including the new recipe file import/export check, remain
+  **UNVERIFIED**; steps are in [docs/guides/development.md](docs/guides/development.md#real-device-checks).
+
 ## 2.4.0 — 2026-12-19
 
 The four cards in the [v2.4.0 product spec](docs/spec.md) and the completed

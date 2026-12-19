@@ -156,8 +156,9 @@ export interface Micro {
 
 /**
  * Additional micronutrients. Units are stable and shown in the UI:
- * mg for the minerals, vitamin C, E and the B vitamins except folate and B12;
- * µg for vitamin A (RAE), D, K, B12 and folate (DFE).
+ * mg for the minerals, vitamin C, E, choline and the B vitamins except folate,
+ * B12, biotin and iodine; µg for vitamin A (RAE), D, K, B12, folate (DFE),
+ * biotin and iodine.
  */
 export const EXTRA_MICRO_KEYS = [
   'calcium',
@@ -180,6 +181,11 @@ export const EXTRA_MICRO_KEYS = [
   'vitaminB6',
   'vitaminB12',
   'folate',
+  'pantothenicAcid',
+  'biotin',
+  'choline',
+  'iodine',
+  'chloride',
 ] as const;
 
 export type ExtraMicroKey = (typeof EXTRA_MICRO_KEYS)[number];
@@ -213,6 +219,11 @@ export const EXTRA_MICRO_META: Record<
   vitaminB6: { label: 'Vitamin B6', unit: 'mg', max: 100, step: 0.01 },
   vitaminB12: { label: 'Vitamin B12', unit: 'µg', max: 1_000, step: 0.1 },
   folate: { label: 'Folate', unit: 'µg', max: 5_000, step: 1 },
+  pantothenicAcid: { label: 'Pantothenic acid (B5)', unit: 'mg', max: 100, step: 0.01 },
+  biotin: { label: 'Biotin (B7)', unit: 'µg', max: 10_000, step: 0.1 },
+  choline: { label: 'Choline', unit: 'mg', max: 10_000, step: 1 },
+  iodine: { label: 'Iodine', unit: 'µg', max: 5_000, step: 0.1 },
+  chloride: { label: 'Chloride', unit: 'mg', max: 20_000, step: 1 },
 };
 
 /**

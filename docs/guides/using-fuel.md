@@ -193,20 +193,21 @@ Use **New custom food** when a label does not match the starter table. Enter per
 per-100 g values; Fuel converts between them and keeps the result on the device. Custom foods
 appear in search, can be used in recipes and plates, and are included in JSON backups.
 
-The custom-food editor can also store sodium, total sugars, saturated fat and twenty label
+The custom-food editor can also store sodium, total sugars, saturated fat and 25 label
 nutrients: calcium, iron, potassium, magnesium, zinc, phosphorus, copper, manganese,
-selenium, vitamins A, C, D, E, K, thiamin, riboflavin, niacin, vitamin B6 and B12, and
-folate. Values are entered per serving and converted to per 100 g. A blank field stays
-unknown; a typed 0 is kept as a real zero.
+selenium, vitamins A, C, D, E, K, thiamin, riboflavin, niacin, vitamin B6 and B12, folate,
+pantothenic acid, biotin, choline, iodine and chloride. Values are entered per serving and
+converted to per 100 g. A blank field stays unknown; a typed 0 is kept as a real zero.
 
 To add several packaged foods or menu items at once, use **Settings → Data → Import
 products**. It reads a local CSV or JSON file (up to 500 rows and 2 MB). Required columns are
 `name`, `kcal`, `protein`, `carbs` and `fat`; optional columns are `brand`, `barcode`,
 `serving_grams` (default 100), `serving_label`, `fiber` (default 0), `sugar`, `sat_fat`,
-`sodium` and the twenty extra micronutrients. Values are per serving and are saved per 100 g;
+`sodium` and the 25 extra micronutrients. Values are per serving and are saved per 100 g;
 weights are in g; sodium, calcium, iron, potassium, magnesium, zinc, phosphorus, copper,
-manganese, vitamin C, vitamin E, thiamin, riboflavin, niacin and vitamin B6 are in mg; and
-selenium, vitamins A, D, K and B12 and folate are in µg. A kJ energy value is converted to kcal. A blank optional value stays unknown and a typed
+manganese, vitamin C, vitamin E, thiamin, riboflavin, niacin, vitamin B6, pantothenic acid,
+choline and chloride are in mg; and selenium, vitamins A, D, K and B12, folate, biotin and
+iodine are in µg. A kJ energy value is converted to kcal. A blank optional value stays unknown and a typed
 0 stays a real zero. A barcode must pass its GTIN check digit. The sheet previews ready rows,
 duplicates and skipped rows before writing. Duplicate barcodes and custom foods with the
 same name and serving size are skipped; starter foods are never overwritten. The file stays
@@ -259,6 +260,32 @@ serving from the ingredients, so you never add macros by hand. Recipes can be:
 Editing a recipe changes future portions; entries already logged keep the snapshot they had.
 An imported recipe with a missing ingredient is marked **Needs repair** rather than silently
 losing a row.
+
+### Recipe files
+
+**Settings → Data → Import recipes** adds recipes from a local CSV or JSON file. Fuel reads
+the file on this device and never fetches a web page. Each ingredient must match a starter
+food or one of your custom foods by id or exact name; recipes cannot contain other recipes.
+
+- **CSV:** columns `recipe`, `servings` (optional), `ingredient` or `food_id`, and `grams`,
+  with one row per ingredient. Rows with the same recipe name are grouped. Servings default
+  to 1.
+- **JSON:** an array or `{ "recipes": [...] }` of
+  `{ "name", "servings", "ingredients": [{ "foodId" or "food", "grams" }] }`.
+
+Grams must round to 1–5,000, servings to 1–100, and names are capped at 80 characters. A file
+can hold up to 2,000 recipes, 200 ingredients each, 5,000 CSV rows and 2 MB. The sheet
+previews ready recipes (ingredients, total grams and servings), duplicate names, skipped
+recipes and skipped rows before anything is saved; a dropped recipe counts all of its rows
+as skipped. An ingredient that matches no local food is listed and skipped; the rest of its
+recipe still imports. Recipe names already in your recipe book are skipped, repeated names
+inside one file import as separate recipes, and existing recipes are never changed. Ready
+recipes save in one commit and start as not coach-checked until you confirm them.
+
+**Export recipes** downloads `fuel-recipes-<date>.json` with each recipe's name, servings and
+ingredients (food id, food name and grams). Coach checks stay on this device. On another
+device, starter foods match by id or name; if a custom food is missing, that ingredient is
+listed as skipped and the rest of the recipe still imports.
 
 ### Plates
 
@@ -448,17 +475,18 @@ wearable connection.
 ### Nutrients
 
 **Full report** opens the 7- or 30-day nutrient report. It shows energy, macros, sodium,
-sugars, saturated fat and ten vitamins and minerals, each as an average over the days that
+sugars, saturated fat and 25 extra vitamins and minerals, each as an average over the days that
 carry that value. A reference intake, a coverage count and top food sources sit beside the
 number. A reference intake or your own custom target sits in that line. Sources are vitamins and
 minerals, ranked by their total share of a target day across the report. A blank row means no
 logged food carried the value; it is not zero. Total sugars are shown without a daily
-reference, because the common 50 g figure is for added sugar. The twenty extra nutrients
-cover 311 of the 448 starter foods, and the sheet says so. **Set micronutrient targets**
+reference, because the common 50 g figure is for added sugar. The 25 extra nutrients cover 314
+of the 448 starter foods (pantothenic acid and choline from USDA data; biotin, iodine and
+chloride come only from labels and imports), and the sheet says so. **Set micronutrient targets**
 opens the same editor from the report.
 
 The report also shows a **micronutrient density** score out of 100 when the range has at least
-3 logged days and at least 3 of the twenty vitamins and minerals have values. For each nutrient
+3 logged days and at least 3 of the 25 vitamins and minerals have values. For each nutrient
 with a value, it averages the days carrying that nutrient, divides by the target (custom or
 reference), scales to a 2,000 kcal day, caps at 100%, and averages the results. Missing
 nutrients are excluded, never counted as zero. Sodium, sugars and saturated fat are not
@@ -531,10 +559,12 @@ manual fields remain editable.
 
 ### Micronutrient targets
 
-**Micronutrient targets** sets an optional daily goal for each of the twenty extra vitamins
+**Micronutrient targets** sets an optional daily goal for each of the 25 extra vitamins
 and minerals: calcium, iron, potassium, magnesium, zinc, phosphorus, copper, manganese,
-selenium, vitamins A, C, D, E, K, thiamin, riboflavin, niacin, vitamin B6 and B12, and
-folate. Leave a field blank to use the reference for your age and sex; the form shows that reference as a
+selenium, vitamins A, C, D, E, K, thiamin, riboflavin, niacin, vitamin B6 and B12, folate,
+pantothenic acid, biotin, choline, iodine and chloride. Leave a field blank to use the
+reference for your age and sex (choline uses 425 mg for women and 550 mg for men); the form
+shows that reference as a
 placeholder and hint. A saved custom target replaces only its own reference. The nutrient
 report labels it **custom target** and uses it for the percentage, tone and top-source ranking.
 **Use all reference values** clears every custom target. These are daily goals, not medical
@@ -589,6 +619,12 @@ in kilograms and converted for display.
 - **Import products** — local CSV or JSON of packaged foods or menu items. Values are per
   serving and saved per 100 g; optional barcodes link for offline scanning. Preview first;
   duplicate barcodes and matching custom foods are skipped; starter foods are not changed.
+- **Import recipes** — local CSV or JSON of recipes made from your local foods. The preview
+  lists ready recipes, duplicates, skipped recipes and skipped rows; unknown ingredients are
+  skipped and listed, names already in your recipe book are skipped, and imported recipes
+  are not coach-checked until you confirm them.
+- **Export recipes** — a portable JSON file of recipes with ingredient food ids and names,
+  for another device. Coach checks are not included.
 - **Import health CSV** — local CSV of weight and vitals. Existing weigh-ins are skipped, and
   an imported vital fills only an empty field on that date. Preview shows ready dates and
   kept values; zero ketones stay real. No wearable is connected.
@@ -763,8 +799,8 @@ on one, try the main flows and report what is missing.
 - There is no cloud sync or multi-device account. JSON export/import is the bridge.
 - Automatic folder backup needs `showDirectoryPicker` (Chromium). iPhone Safari and Firefox
   use **Save backup** instead. The folder picker, two tabs, iPhone share sheet, Firefox
-  download, progress photos, camera scan and photo decode, reload persistence and print are
-  **UNVERIFIED** on real devices; see the
+  download, progress photos, camera scan and photo decode, reload persistence, print and
+  recipe file import/export are **UNVERIFIED** on real devices; see the
   [real-device check plan](development.md#real-device-checks).
 - Encrypted backups cannot be recovered without the passphrase. Manual **Save backup** and
   **Export JSON** are not encrypted.
@@ -773,12 +809,14 @@ on one, try the main flows and report what is missing.
 - Meal planning is a week at a time; recipes and single foods can be planned, logged by day
   and added to the shopping list, and a saved week can be applied to another week. Nothing
   repeats automatically and there are no reminders.
-- Sodium, sugars and saturated fat cover 337 of the 448 starter foods. The twenty extra
-  vitamins and minerals cover 311; 137 starter foods have no extra values, and biotin,
-  pantothenic acid, choline, iodine and chloride are not tracked. Custom foods and product
-  import can add these values from a label or file. Unknown is shown as unknown, never zero;
-  it is not a full label database.
+- Sodium, sugars and saturated fat cover 337 of the 448 starter foods. The 25 extra
+  vitamins and minerals cover 314; 134 starter foods have no extra values. Pantothenic acid
+  and choline come from USDA data (274 and 266 foods); SR Legacy has no biotin, iodine or
+  chloride rows, so those three keys come only from labels, custom foods and imports.
+  Unknown is shown as unknown, never zero; the starter table is not a full label database.
 - Product import is local file import, not a hosted branded or restaurant-menu catalog.
+- Recipe import is a local file only: ingredients must match a starter or custom food,
+  recipes never contain other recipes, and Fuel does not fetch a recipe from a web page.
 - Health import reads a local CSV only; there is no wearable, meter or HealthKit connection.
 - Progress photos are local only. They are not in JSON or automatic backups and are deleted
   when site data is cleared.

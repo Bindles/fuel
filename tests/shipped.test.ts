@@ -227,8 +227,9 @@ describe('sodium, sugars and saturated fat', () => {
   test('tracker CSV maps extra nutrient headers, keeps explicit zero and leaves absent columns unknown', () => {
     const result = parseDiaryCsv(
       'Date,Meal,Food,Calories,Calcium (mg),Iron (mg),Vitamin C (mg),' +
-        'Vitamin A (µg),Vitamin D (µg),Folate (µg)\n' +
-        '2026-12-01,Lunch,Oats,150,20,1.5,0,15,20,30'
+        'Vitamin A (µg),Vitamin D (µg),Folate (µg),Choline (mg),' +
+        'Pantothenic acid (mg),Biotin (µg),Iodine (µg),Chloride (mg)\n' +
+        '2026-12-01,Lunch,Oats,150,20,1.5,0,15,20,30,80,2.5,15,20,600'
     );
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0].micros).toEqual({
@@ -238,6 +239,11 @@ describe('sodium, sugars and saturated fat', () => {
       vitaminA: 15,
       vitaminD: 20,
       folate: 30,
+      choline: 80,
+      pantothenicAcid: 2.5,
+      biotin: 15,
+      iodine: 20,
+      chloride: 600,
     });
 
     const plain = parseDiaryCsv('Date,Meal,Food,Calories\n2026-12-01,Lunch,Oats,150');
@@ -257,9 +263,10 @@ describe('sodium, sugars and saturated fat', () => {
     expect(header).toContain('calcium_mg');
     const calciumColumn = header.indexOf('calcium_mg');
     expect(calciumColumn).toBeGreaterThan(13);
-    expect(header).toHaveLength(34);
-    expect(lines[1].split(',')).toHaveLength(34);
-    expect(lines[2].split(',')).toHaveLength(34);
+    expect(header).toHaveLength(39);
+    expect(header).toContain('chloride_mg');
+    expect(lines[1].split(',')).toHaveLength(39);
+    expect(lines[2].split(',')).toHaveLength(39);
     expect(lines[1].split(',')[calciumColumn]).toBe('123');
     expect(lines[2].split(',')[calciumColumn]).toBe('');
     expect(lines[1]).toContain('300');

@@ -1,7 +1,7 @@
 {
   "name": "fuel",
   "private": true,
-  "version": "2.4.0",
+  "version": "2.5.0",
   "type": "module",
   "description": "Fuel — a local-first calorie and fitness tracker built to be instant.",
   "engines": {

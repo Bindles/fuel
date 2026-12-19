@@ -1616,6 +1616,64 @@ export function updateRecipe(id: string, input: RecipeInput): Recipe | null {
   return recipe;
 }
 
+export interface RecipeImportFood {
+  id: string;
+  name: string;
+}
+
+/** Foods an imported recipe may use: custom foods first, then the starter table. */
+export function recipeImportFoods(): RecipeImportFood[] {
+  const seen = new Set<string>();
+  const out: RecipeImportFood[] = [];
+  for (const food of [...state.customFoods, ...FOODS]) {
+    if (seen.has(food.id)) continue;
+    seen.add(food.id);
+    out.push({ id: food.id, name: food.name });
+  }
+  return out;
+}
+
+export interface ImportedRecipeInput {
+  name: string;
+  servings: number;
+  ingredients: RecipeIngredient[];
+}
+
+/**
+ * Add imported recipes in one commit. Names already in the book are skipped,
+ * missing or bad ingredients are dropped again, and imported recipes start
+ * with unknown coach trust until the explicit Coach check confirms them.
+ */
+export function importRecipes(inputs: ImportedRecipeInput[]): { added: number } {
+  // Only names saved before this batch are duplicates: two recipes with the
+  // same name in one file both import, so an exported recipe book round trips.
+  const names = new Set(state.recipes.map((recipe) => recipe.name.trim().toLowerCase()));
+  const now = Date.now();
+  let added = 0;
+  for (const input of inputs) {
+    const name = String(input?.name ?? '').trim().slice(0, 80);
+    const key = name.toLowerCase();
+    if (!name || names.has(key)) continue;
+    const merged = mergeRecipeIngredients(input.ingredients ?? []);
+    if (!merged.length) continue;
+    const recipe = recipeFromInput(
+      { name, servings: input.servings, ingredients: merged },
+      `recipe-${uid()}`,
+      now,
+      'unknown',
+      merged
+    );
+    if (!recipe) continue;
+    state.recipes.push(recipe);
+    added++;
+  }
+  if (added) {
+    invalidateFoods();
+    commit();
+  }
+  return { added };
+}
+
 export function removeRecipe(id: string): void {
   const before = state.recipes.length;
   state.recipes = state.recipes.filter((recipe) => recipe.id !== id);

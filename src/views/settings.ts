@@ -15,7 +15,7 @@ import {
 } from '../lib/store';
 import { backupAge } from '../lib/backup';
 import { EXTRA_MICRO_KEYS } from '../lib/nutrition';
-import { exportCsv, exportJson, shareBackup } from '../lib/export';
+import { exportCsv, exportJson, exportRecipes, shareBackup } from '../lib/export';
 import {
   autoBackupStatus,
   backupCleanupPlan,
@@ -54,6 +54,7 @@ import { mountProfileForm, targetsMarkup } from '../ui/profile-form';
 import { openFoodsSheet } from '../ui/sheets/foods';
 import { openCsvImportSheet } from '../ui/sheets/import';
 import { openProductImportSheet } from '../ui/sheets/product-import';
+import { openRecipeImportSheet } from '../ui/sheets/recipe-import';
 import { openHealthImportSheet } from '../ui/sheets/health-import';
 import { openGoalPresetSheet } from '../ui/sheets/goals';
 import { openMicroTargetSheet } from '../ui/sheets/micro-targets';
@@ -1101,6 +1102,8 @@ export function renderSettings(host: HTMLElement): void {
         <button class="btn btn--ghost" type="button" id="import">${icon('upload', 16)} Import backup</button>
         <button class="btn btn--ghost" type="button" id="import-csv-tracker">${icon('upload', 16)} Import tracker CSV</button>
         <button class="btn btn--ghost" type="button" id="import-products">${icon('upload', 16)} Import products</button>
+        <button class="btn btn--ghost" type="button" id="import-recipes">${icon('upload', 16)} Import recipes</button>
+        <button class="btn btn--ghost" type="button" id="export-recipes">${icon('download', 16)} Export recipes</button>
         <button class="btn btn--ghost" type="button" id="import-health">${icon('upload', 16)} Import health CSV</button>
         <button class="btn btn--ghost" type="button" id="sample">Load sample day</button>
         <button class="btn btn--ghost btn--danger-text" type="button" id="erase">${icon('trash', 16)} Erase entries</button>
@@ -1112,8 +1115,9 @@ export function renderSettings(host: HTMLElement): void {
         device to pick up where you left off. If automatic backup is off or cannot write, Save
         backup or Export JSON is the manual fallback. A MyFitnessPal, Cronometer or generic
         diary CSV imports as meal entries; a product CSV or JSON file adds custom foods and
-        optional barcodes; a health CSV adds weigh-ins and fills empty vital fields. All of
-        them are read on this device only.
+        optional barcodes; a recipe CSV or JSON file adds recipes made from your local
+        foods, and Export recipes writes a portable recipe file; a health CSV adds weigh-ins
+        and fills empty vital fields. All of them are read on this device only.
       </p>
     </section>
 
@@ -1230,6 +1234,13 @@ export function renderSettings(host: HTMLElement): void {
   });
   host.querySelector('#import-products')?.addEventListener('click', () => {
     openProductImportSheet({ onImported: () => renderSettings(host) });
+  });
+  host.querySelector('#import-recipes')?.addEventListener('click', () => {
+    openRecipeImportSheet({ onImported: () => renderSettings(host) });
+  });
+  host.querySelector('#export-recipes')?.addEventListener('click', () => {
+    exportRecipes();
+    toast('Recipes exported');
   });
   host.querySelector('#import-health')?.addEventListener('click', () => {
     openHealthImportSheet({ onImported: () => renderSettings(host) });

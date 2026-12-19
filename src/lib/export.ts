@@ -2,7 +2,8 @@
 
 import { todayKey } from './date';
 import { journalCsv } from './journal';
-import { getState, markExported, type AppState, type Settings } from './store';
+import { recipeExportJson } from './recipe-export';
+import { findFood, getState, markExported, type AppState, type Settings } from './store';
 
 export function downloadText(content: string, type: string, name: string): void {
   const blob = new Blob([content], { type });
@@ -87,4 +88,10 @@ export async function shareBackup(): Promise<BackupShareResult> {
 /** One flat CSV journal. Not counted as a full backup: it cannot be re-imported. */
 export function exportCsv(): void {
   downloadText(journalCsv(getState()), 'text/csv;charset=utf-8', `fuel-${todayKey()}.csv`);
+}
+
+/** Recipes only, with ingredient food ids and names so another device can match them. */
+export function exportRecipes(): void {
+  const json = recipeExportJson(getState().recipes, (id) => findFood(id)?.name);
+  downloadText(json, 'application/json', `fuel-recipes-${todayKey()}.json`);
 }

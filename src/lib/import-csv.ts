@@ -102,6 +102,11 @@ const MICRO_ALIASES: Record<ExtraMicroKey, string[]> = {
   vitaminB6: ['vitamin b6', 'vitamin b6 mg', 'vitamin b 6', 'vitamin b 6 mg'],
   vitaminB12: ['vitamin b12', 'vitamin b-12', 'vitamin b12 ug', 'vitamin b12 mcg'],
   folate: ['folate', 'folate dfe', 'folate ug', 'folic acid', 'folic acid ug'],
+  pantothenicAcid: ['pantothenic acid', 'pantothenic acid mg', 'pantothenate', 'vitamin b5', 'vitamin b5 mg'],
+  biotin: ['biotin', 'biotin ug', 'biotin mcg', 'vitamin b7', 'vitamin b7 ug', 'vitamin b7 mcg'],
+  choline: ['choline', 'choline mg'],
+  iodine: ['iodine', 'iodine ug', 'iodine mcg'],
+  chloride: ['chloride', 'chloride mg'],
 };
 
 interface ColumnMap {

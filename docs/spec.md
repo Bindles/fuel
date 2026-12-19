@@ -1,7 +1,8 @@
 # Fuel product spec — v2.4.0
 
-> **Status: shipped in v2.4.0 (19 December 2026).** All four cards and the release gate are
-> done. The real-device checks remain **UNVERIFIED** until a person records a run in the
+> **Status: shipped in v2.4.0 (19 December 2026). Superseded by
+> [spec-v2.5.0.md](spec-v2.5.0.md).** All four cards and the release gate are done. The
+> real-device checks remain **UNVERIFIED** until a person records a run in the
 > [development guide](guides/development.md#real-device-checks).
 
 This spec defines the v2.4.0 Fuel release. It replaces the dated roadmap as the working

@@ -254,4 +254,20 @@ describe('importing into the diary', () => {
       vitaminB6: 0,
     });
   });
+
+  test('reads the last five label nutrients and their vitamin aliases', () => {
+    const csv = [
+      'Date,Meal,Food,Calories,Protein,Carbs,Fat,Pantothenic acid (mg),Vitamin B7 (µg),Choline (mg),Iodine (mcg),Chloride (mg)',
+      '2026-01-02,Snack,Label food,120,4,12,4,0.5,15,80,22,0',
+    ].join('\n');
+    const result = parseDiaryCsv(csv, { today: TODAY });
+    expect(result.rejected).toBe(0);
+    expect(result.rows[0].micros).toEqual({
+      pantothenicAcid: 0.5,
+      biotin: 15,
+      choline: 80,
+      iodine: 22,
+      chloride: 0,
+    });
+  });
 });

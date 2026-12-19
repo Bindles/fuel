@@ -386,6 +386,37 @@ camera scan and photo decode, reload persistence and print remain **UNVERIFIED**
 device, steps and pass/fail criteria in the
 [development guide](development.md#real-device-checks).
 
+### Phase 11 — closing the in-boundary roadmap (v2.5.0)
+
+The v2.5.0 spec ([spec-v2.5.0.md](../spec-v2.5.0.md)) took the last in-boundary roadmap
+items and finished the label:
+
+- **Full-label micronutrients.** Five keys joined the extra set (pantothenic acid, biotin,
+  choline, iodine and chloride), taking it from 20 to **25** with references, input ceilings,
+  aliases and a 39-column journal. The USDA generator gained ids 1170, 1176, 1180 and 1100.
+  The 2018-04 SR Legacy release has rows only for pantothenic acid (274 foods) and choline
+  (266 foods), so biotin, iodine and chloride stay label-only. Unknown stays unknown instead
+  of a made-up zero.
+- **Wider USDA coverage.** Three reviewed manual rows — canned sweetcorn, white bread roll
+  and baguette — took the map from 311 to **314 of 448** foods. Each records its source id,
+  exact description, macro distance and reason; the five blocked foods and `avocado-oil`
+  stay absent.
+- **Recipe import and export.** A pure parser and planner reads local CSV (grouped by recipe)
+  or JSON, matching each ingredient by food id then exact name against starter and custom
+  foods, merging duplicate lines, listing every skipped row with a reason and enforcing
+  limits (2,000 recipes, 200 ingredients, 5,000 CSV rows, 2 MB). The sheet previews ready,
+  duplicate, skipped-recipe and skipped-row counts separately so no row of a dropped recipe is
+  hidden, and the store adds ready recipes in one commit with unknown coach trust. Only
+  names already saved count as duplicates, so exported recipes with repeated names, large
+  books and 60-ingredient recipes import back whole. Export writes portable JSON with food
+  ids and names from a separate small module, so the main bundle does not pull in the import
+  parser; coach trust never leaves the device.
+
+The suite reached **663 tests / 15,968 assertions across 54 files** (`npx tsc --noEmit` clean,
+`npm run build` clean, `bun run bench` passing). Startup JS is 262.00 KB (75.80 KB gzip) and
+the whole build 1,245.9 KB, including the optional 454.4 KB scanner. Recipe file import and
+export joined the real-device gate; all nine checks remain **UNVERIFIED**.
+
 ---
 
 ## The food coach, in more detail
@@ -509,12 +540,12 @@ tab writes after this tab last checked is left in place and reported instead of 
 The pure helpers, exact read-back, stale-tab, reloaded-tab, permission-prompt reconnect,
 encrypted unlock, later-write conflict, encryption round trip and warning states have unit
 tests. The folder picker, two tabs, iPhone share sheet, Firefox download, progress photos,
-camera scan and photo decode, reload persistence and print are **UNVERIFIED**; their steps,
-pass criteria and fail criteria are in the
+camera scan and photo decode, reload persistence, print and recipe file import/export are
+**UNVERIFIED**; their steps, pass criteria and fail criteria are in the
 [real-device check plan](development.md#real-device-checks). The encrypted-folder reload also
 still needs a real browser check.
 
-The test suite is **646 tests / 14,583 assertions** across 53 files, using Bun's test runner
+The test suite is **663 tests / 15,968 assertions** across 54 files, using Bun's test runner
 and happy-dom. It covers:
 
 - date arithmetic and local-time keys,
@@ -525,7 +556,10 @@ and happy-dom. It covers:
   product and menu CSV/JSON import with unit, kJ and per-serving conversion, explicit zeros,
   duplicate barcodes and one-commit batch writes, single-food plans, typo search and migration,
   health CSV parsing, ranges, existing-data merge rules and batch writes, custom-food form
-  blank versus explicit-zero fields, twenty extra micronutrient keys across every surface,
+  blank versus explicit-zero fields, 25 extra micronutrient keys across every surface
+  (including SR-empty biotin, iodine and chloride),
+- recipe CSV/JSON import, matching, skips, limits, export round trip, one-commit save and
+  the import sheet,
 - saved weeks (save, apply, replace, skip, undo, cap, migration, merge and sheet flows),
 - programme status, the programme builder store and sheet, the Train programme card and
   routine-linked sessions,
@@ -566,24 +600,25 @@ headers.
 
 ## What I would do next
 
-These are deliberate next steps, not missing pieces that were forgotten:
+The in-boundary roadmap is closed as of v2.5.0. These are deliberate next steps, not
+missing pieces that were forgotten:
 
 1. **An optional sync layer with the same local-first guarantees.** End-to-end encrypted,
    exportable, and off by default. It would need a real key-management story, not just a
    database table.
-2. **Wider micronutrient coverage.** 137 of 448 foods still have no extra values, and
-   biotin, pantothenic acid, choline, iodine and chloride remain untracked. More reviewed
-   USDA matches, especially composites, are the largest honest gap against Cronometer. The
-   generator and the [parity page](../parity.md) make the gap visible.
-3. **Recipe import from a local file.** A web recipe fetch would break the no-network default;
-   a user-chosen local file is the compatible next step.
-4. **A larger local food index.** The search already handles 10,000 foods in 0.12 ms, but a
+2. **More starter-food micronutrient coverage.** 134 of 448 foods still have no extra values,
+   and SR Legacy (2018-04) has no biotin, iodine or chloride rows at all: labels, custom
+   foods and imports carry all 25 keys. Composite dishes and regional foods need an exact
+   reviewed source row, and the three label-only keys would need a newer reviewed dataset.
+   The generator and the [parity page](../parity.md) make the gap visible.
+3. **A larger local food index.** The search already handles 10,000 foods in 0.12 ms, but a
    million-row table would want a real trigram/trie index and a paged UI.
-5. **A native wrapper.** Tauri 2 or Capacitor could ship the same build with a better install
+4. **A native wrapper.** Tauri 2 or Capacitor could ship the same build with a better install
    story and camera permissions, without changing the data model.
-6. **More verified platforms.** Live camera detection, the real ZXing decoder, photo decode,
-   iOS install, progress-photo capture, print output and screen-reader traversal remain
-   unverified in the development host.
+5. **More verified platforms.** Live camera detection, the real ZXing decoder, photo decode,
+   iOS install, progress-photo capture, print output, the recipe file picker and
+   screen-reader traversal remain unverified in the development host. A web recipe fetch
+   stays out because it would break the no-network default; local recipe files now exist.
 
 None of those require changing the core promise. That is the test of the architecture: the
 next feature should be additive, not a reason to move the diary to a server.

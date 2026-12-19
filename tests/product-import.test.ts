@@ -461,6 +461,17 @@ describe('added label nutrient columns', () => {
       vitaminB6: 0,
     });
     // Values above the per-100 g ceiling for a new column are rejected the same way.
+    const lastFive = parseProductFile(
+      'name,kcal,protein,carbs,fat,vitamin_b5,biotin,choline,iodine,chloride\nSoup,80,4,10,2,0.5,2,30,15,300',
+      { filename: 'soup.csv' }
+    );
+    expect(lastFive.rows[0].input.micros).toEqual({
+      pantothenicAcid: 0.5,
+      biotin: 2,
+      choline: 30,
+      iodine: 15,
+      chloride: 300,
+    });
     const tooHigh = parseProductFile(
       'name,kcal,protein,carbs,fat,selenium\nBar,200,5,20,8,99999',
       { filename: 'bar.csv' }
@@ -477,6 +488,11 @@ describe('added label nutrient columns', () => {
     expect(copy).toContain('Vitamin E (mg)');
     expect(copy).toContain('Thiamin (mg)');
     expect(copy).toContain('Vitamin B6 (mg)');
-    expect(copy).toContain('20 extra vitamins and minerals');
+    expect(copy).toContain('25 extra vitamins and minerals');
+    expect(copy).toContain('Pantothenic acid (mg)');
+    expect(copy).toContain('Biotin (µg)');
+    expect(copy).toContain('Choline (mg)');
+    expect(copy).toContain('Iodine (µg)');
+    expect(copy).toContain('Chloride (mg)');
   });
 });

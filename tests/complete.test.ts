@@ -708,6 +708,11 @@ test('the CSV journal carries the added label nutrient columns', () => {
           riboflavin: 0.2,
           niacin: 3,
           vitaminB6: 0.5,
+          pantothenicAcid: 1.2,
+          biotin: 15,
+          choline: 80,
+          iodine: 22,
+          chloride: 400,
           calcium: 0,
         },
         at: 1,
@@ -729,6 +734,11 @@ test('the CSV journal carries the added label nutrient columns', () => {
   expect(headers).toContain('riboflavin_mg');
   expect(headers).toContain('niacin_mg');
   expect(headers).toContain('vitamin_b6_mg');
+  expect(headers).toContain('pantothenic_acid_mg');
+  expect(headers).toContain('biotin_ug');
+  expect(headers).toContain('choline_mg');
+  expect(headers).toContain('iodine_ug');
+  expect(headers).toContain('chloride_mg');
   expect(cell('phosphorus_mg')).toBe('300');
   expect(cell('copper_mg')).toBe('0.4');
   expect(cell('manganese_mg')).toBe('1.2');
@@ -739,6 +749,11 @@ test('the CSV journal carries the added label nutrient columns', () => {
   expect(cell('riboflavin_mg')).toBe('0.2');
   expect(cell('niacin_mg')).toBe('3');
   expect(cell('vitamin_b6_mg')).toBe('0.5');
+  expect(cell('pantothenic_acid_mg')).toBe('1.2');
+  expect(cell('biotin_ug')).toBe('15');
+  expect(cell('choline_mg')).toBe('80');
+  expect(cell('iodine_ug')).toBe('22');
+  expect(cell('chloride_mg')).toBe('400');
   // An explicit zero is written; a missing value stays blank.
   expect(cell('calcium_mg')).toBe('0');
   expect(cell('folate_ug')).toBe('');

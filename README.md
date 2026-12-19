@@ -10,7 +10,7 @@ byte of your data on your own device. Installable from the browser on Android an
 <p align="center"><em>Today: one ring for the energy budget, macros below it, and up to three realistic food suggestions that fit what is left.</em></p>
 
 One build, one codebase: a PWA rather than two native binaries. That choice is what makes
-it possible to be roughly **252× smaller** than MyFitnessPal's installed app.
+it possible to be roughly **247× smaller** than MyFitnessPal's installed app.
 
 No account. No server. No analytics. No spinners. Your diary is local data, not a feed.
 
@@ -30,49 +30,43 @@ No account. No server. No analytics. No spinners. Your diary is local data, not 
 
 | Item | Detail |
 | --- | --- |
-| **Status** | v2.4.0 is tagged in the repository (2026-12-19). The public sites still host v2.3.0 until the next deploy; real-device checks remain **UNVERIFIED**. |
+| **Status** | v2.5.0 is tagged in the repository (2026-12-19). The public sites still host v2.3.0 until the next deploy; real-device checks remain **UNVERIFIED**. |
 | **Stack** | Vite 7, strict TypeScript, vanilla DOM and IndexedDB |
 | **Data** | Local only: no account, server, analytics or cloud sync |
 | **License** | [MIT](LICENSE) |
 
-## What's new in 2.4.0
+## What's new in 2.5.0
 
-v2.4.0 is tagged. It ships the four cards from the [v2.4.0 product spec](docs/spec.md) on
-top of the completed [roadmap wave](docs/roadmap.md), all local-first:
+v2.5.0 is tagged. It ships the three cards from the
+[v2.5.0 product spec](docs/spec-v2.5.0.md) and closes the remaining in-boundary roadmap,
+all local-first:
 
-- **Fuller micronutrient coverage** — the extra set grows from 10 to 20 nutrients: phosphorus,
-  copper, manganese, selenium, vitamins E and K, thiamin, riboflavin, niacin and vitamin B6
-  join the original ten. The USDA map grows from 295 to **311 of 448** starter foods.
-  Reference intakes, custom targets, label and product import, tracker CSV import and the
-  journal, the report and the density score all use the 20 nutrients.
-- **Saved weeks** — **Plan → Saved weeks** saves the shown Monday–Sunday plan as a named week,
-  then applies it to any calendar week. Apply adds to an empty week; when the target week
-  already has planned meals, Fuel asks whether to add them or replace that week's plan.
-  Diary entries are never touched, a removed week can be undone, and a week's items land on
-  the same weekdays.
-- **Training programme builder** — **Train → Programme** schedules saved routines on chosen
-  weekdays for 1–52 weeks. The active programme shows its week, a session progress bar and
-  this week's planned days with **Start**; a workout saved on that date from the planned
-  routine marks the day done. One programme is active at a time; programmes can be edited,
-  stopped, reactivated or deleted.
-- **Body and progress depth** — with a goal weight set, the weight chart draws a dashed goal
-  line and Progress states the percent of the way from the earliest weigh-in on record to the
-  goal and the weight still to go, or that the goal is reached or passed. Each measurement
-  tile shows its 30-day change, the Measurements card has metric chips and a 90-day chart,
-  and the body-fat tile shows its 30-day change.
+- **Full-label micronutrients** — the extra set grows from 20 to **25** nutrients:
+  pantothenic acid (B5), biotin (B7), choline, iodine and chloride join the list. Reference
+  intakes, custom targets, the label form, product import, tracker CSV import, the journal
+  (39 columns), the report, trend and density score all use the 25. The regenerated USDA map
+  covers **314 of 448** starter foods, with 274 carrying pantothenic acid and 266 carrying
+  choline. SR Legacy has no biotin, iodine or chloride rows, so those three stay label-only
+  and are never filled with invented values.
+- **Wider USDA coverage** — three reviewed manual rows close more of the gap: canned
+  sweetcorn, white bread roll and baguette. Coverage rises from 311 to 314 of 448; the five
+  blocked foods stay blocked and `avocado-oil` stays absent because its source row has no
+  extra values.
+- **Recipe import and export** — **Settings → Data → Import recipes** reads a local CSV or
+  JSON file of recipes, matches every ingredient to a starter or custom food by id or exact
+  name, and previews ready recipes, duplicates and skipped rows before adding them in one
+  commit. **Export recipes** writes a portable JSON file with food ids and names, so recipes
+  move between devices; a missing custom food is listed instead of failing the recipe.
+  Imported recipes start as not coach-checked.
 
-The roadmap wave is in the same release: local product and menu import from CSV or JSON, a
-transparent micronutrient-density score, an adaptive target suggestion from observed
-maintenance, single-food meal planning and a local health CSV import for weight and vitals.
-The earlier 2.3.0 release added in-place editing of saved workouts and routines, automatic
-local backup, equipment-aware strength logging and per-exercise history. Real-device checks
-remain **UNVERIFIED**; their steps are in the
-[development guide](docs/guides/development.md#real-device-checks). The full notes are in the
-[changelog](CHANGELOG.md).
+The v2.4.0 cards (saved weeks, training programme builder, body and progress depth, fuller
+micronutrients) and the completed [roadmap wave](docs/roadmap.md) are in the
+[changelog](CHANGELOG.md). Real-device checks remain **UNVERIFIED**; their steps are in the
+[development guide](docs/guides/development.md#real-device-checks).
 
 ## Contents
 
-- [What's new in 2.4.0](#whats-new-in-240)
+- [What's new in 2.5.0](#whats-new-in-250)
 - [What it does](#what-it-does)
 - [Backup and data safety](#backup-and-data-safety)
 - [Screens](#screens)
@@ -186,12 +180,15 @@ remain **UNVERIFIED**; their steps are in the
   metric chips with a 90-day chart. These are manual values, not a meter or wearable
   connection.
 - **Micronutrients** — sodium, total sugars and saturated fat for 337 of the 448 starter foods,
-  plus calcium, iron, potassium, magnesium, zinc, phosphorus, copper, manganese, selenium,
-  vitamins A, C, D, E, K, thiamin, riboflavin, niacin, vitamin B6 and B12, and folate for 311.
-  Optional fields on custom foods, 23 extra CSV columns, a 7- or 30-day report with averages,
-  reference or custom per-nutrient targets, coverage, top sources and a transparent
-  micronutrient-density score, and a 30- or 90-day single-nutrient trend with a target line and
-  honest gaps. Only foods with a value count; unknown is shown as unknown, never zero.
+  plus 25 extra vitamins and minerals (calcium, iron, potassium, magnesium, zinc, phosphorus,
+  copper, manganese, selenium, vitamins A, C, D, E, K, thiamin, riboflavin, niacin, vitamin B6,
+  B12 and folate, pantothenic acid, biotin, choline, iodine and chloride) for 314. Optional
+  fields on custom foods, import columns and a 39-column CSV journal, a 7- or 30-day report
+  with averages, reference or custom per-nutrient targets, coverage, top sources and a
+  transparent micronutrient-density score, and a 30- or 90-day single-nutrient trend with a
+  target line and honest gaps. Biotin, iodine and chloride come only from labels and imports
+  because SR Legacy has no rows for them. Only foods with a value count; unknown is shown as
+  unknown, never zero.
 - **Product and menu import** — add packaged foods or menu items as custom foods from a
   local CSV or JSON file. Values are entered per serving and stored per 100 g; an optional
   barcode links the code for offline scanning. A kJ energy value is converted to kcal,
@@ -199,13 +196,21 @@ remain **UNVERIFIED**; their steps are in the
   writing, duplicate barcodes and custom foods with the same name and serving size are
   skipped, and starter foods are never overwritten. Ready rows save and link barcodes in one
   commit.
+- **Recipe import and export** — add recipes from a local CSV or JSON file whose ingredients
+  match starter or custom foods by id or exact name. The sheet previews ready recipes,
+  duplicate names, skipped recipes and skipped rows; bad grams, unknown ingredients and names
+  already saved are listed and skipped, repeated names inside one file import separately, and
+  ready recipes save in one commit. Limits are 2,000 recipes, 200 ingredients each, 5,000 CSV
+  rows and 2 MB. Imported recipes start as not coach-checked. **Export recipes** writes a
+  portable JSON file with food ids and names; on another device a missing custom food is
+  listed as a skipped ingredient. Nothing is fetched from a web page.
 - **Health CSV import** — bring weight, body fat, resting heart rate, blood pressure, sleep,
   glucose and ketones from a local health CSV file. The preview lists ready dates, skipped
   rows and existing values that will be kept; an existing weigh-in is skipped and a vital
   fills only an empty field on that date. Ready rows apply in one commit. Nothing is
   uploaded and no wearable is connected.
 - **Micronutrient density score** — the nutrient report shows a score out of 100 with its
-  formula and coverage beside it. It scores the twenty extra vitamins and minerals on a
+  formula and coverage beside it. It scores the 25 extra vitamins and minerals on a
   2,000 kcal scale, caps each at 100%, excludes missing nutrients and waits for at least
   3 logged days and 3 nutrients with data.
 - **Adaptive target suggestion** — when the maintenance estimate exists and the current
@@ -441,7 +446,7 @@ the measurements that disappointed me, and the parts that remain unverified.
 
 | Decision | Effect |
 | --- | --- |
-| No UI framework, no virtual DOM | 251.2 KB startup JS before compression (73.4 KB gzip) |
+| No UI framework, no virtual DOM | 262.0 KB startup JS before compression (75.8 KB gzip) |
 | Route and sheet splitting | Plan/Train/Progress/Settings and every sheet load on demand; Today stays eager |
 | No webfonts, no UI images, no icon font | first paint needs no extra requests |
 | In-memory state, write-behind IndexedDB | a log action never waits for disk |
@@ -453,12 +458,12 @@ the measurements that disappointed me, and the parts that remain unverified.
 | Lazy 1D barcode decoder | 454 KB / 117 KB gzip, fetched only without BarcodeDetector, on the first scanner use |
 | Static build + service worker | instant launch and offline use after the first visit |
 
-The v2.4.0 main entry is 251.19 KB (73.41 KB gzip) and the CSS is 76.79 KB (14.27 KB
-gzip); the Settings chunk is 86.00 KB (24.56 KB gzip), the Progress chunk is 74.19 KB
+The v2.5.0 main entry is 262.00 KB (75.80 KB gzip) and the CSS is 76.79 KB (14.27 KB
+gzip); the Settings chunk is 101.05 KB (27.62 KB gzip), the Progress chunk is 74.19 KB
 (22.32 KB gzip), the Train chunk is 49.90 KB (14.24 KB gzip), the Plan chunk is
-17.75 KB (5.58 KB gzip), the scan chunk is 6.88 KB (2.93 KB gzip), the foods chunk is
-20.07 KB (6.68 KB gzip), and the micronutrient-target sheet is 8.80 KB (3.53 KB gzip).
-The installed offline core is 765.4 KB and the whole build is 1,219.8 KB, including the
+17.75 KB (5.57 KB gzip), the scan chunk is 6.88 KB (2.93 KB gzip), the foods chunk is
+20.07 KB (6.68 KB gzip), and the micronutrient-target sheet is 9.05 KB (3.59 KB gzip).
+The installed offline core is 791.6 KB and the whole build is 1,245.9 KB, including the
 optional 454.4 KB barcode decoder. The launch and memory timings remain from the 2.3.0
 split.
 
@@ -499,10 +504,10 @@ about 22 to 75 ms before and after, because browser and service-worker startup i
 fixed share and only about 18 ms is app work (evaluate the bundle, read the mirror, hydrate,
 build the screen). This is a byte and parse reduction, not a measured 2.5× launch speedup.
 
-Nor did the split halve installed bytes: the core was 446 KB before and is 765.4 KB now,
+Nor did the split halve installed bytes: the core was 446 KB before and is 791.6 KB now,
 because every lazy screen is still cached once it has been visited. The win is startup parse
 and first paint, not total install. The 454 KB barcode decoder remains outside the install,
-so the offline core is 63% of the build. Memory did not halve either: on the
+so the offline core is 63.5% of the build. Memory did not halve either: on the
 4,380-entry benchmark the JS heap stayed in the same 4–8 MB range before and after, with the
 entries dominating. These are spot measurements on this machine, not a promised range. The
 repeat launch never waits for the database: the mirror is read synchronously and IndexedDB
@@ -518,13 +523,13 @@ Store listings and install analyzers, December 2026:
 | MyFitnessPal, installed (Bitrise Size Analyzer) | 307.6 MB |
 | Cronometer, iOS App Store listing | 164.9 MB |
 | Cronometer, Android listing | 96 MB |
-| **Fuel, entire production build** | **1,219.8 KB** (installed core 765.4 KB + optional lazy scanner 454.4 KB) |
+| **Fuel, entire production build** | **1,245.9 KB** (installed core 791.6 KB + optional lazy scanner 454.4 KB) |
 
-The whole app — HTML, CSS, JS, five icons, manifest and service worker — is 1,219.8 KB.
-The **installed offline core is 765.4 KB, 63% of the build**: every screen works offline once
+The whole app — HTML, CSS, JS, five icons, manifest and service worker — is 1,245.9 KB.
+The **installed offline core is 791.6 KB, 63.5% of the build**: every screen works offline once
 the cache has installed, while the 454 KB barcode decoder is left out until the first camera
-scan. Against MyFitnessPal's installed size the whole build is roughly **252×** less
-storage; the compressed first load is about **88 KB**, plus **117 KB** only on the first
+scan. Against MyFitnessPal's installed size the whole build is roughly **247×** less
+storage; the compressed first load is about **90 KB**, plus **117 KB** only on the first
 camera scan in a browser without BarcodeDetector. The built-output test caps the installed core at
 1,000,000 bytes and the optional barcode decoder at 500,000 bytes; the full build is larger
 than 1 MB because it contains both.
@@ -573,7 +578,7 @@ start yourself.
 npm install
 npm run dev -- --host 127.0.0.1   # http://127.0.0.1:5173
 npm run build                     # type-check, then production build into dist/
-npm test                          # 646 unit tests (Bun test runner)
+npm test                          # 663 unit tests (Bun test runner)
 npm run bench                     # engine benchmark (needs Bun)
 npm run icons                     # regenerate PWA icons
 ```
@@ -628,19 +633,22 @@ src/ui/sheets/exercise-history.ts per-lift history sheet and trend line
 src/ui/sheets/plan.ts      recipe and food picker for a planned meal
 src/ui/sheets/product-import.ts product and menu import sheet
 src/ui/sheets/health-import.ts health CSV import sheet
+src/ui/sheets/recipe-import.ts recipe CSV/JSON import sheet with preview and skips
 src/ui/sheets/measurement.ts body check-in form
 src/ui/sheets/vitals.ts    body fat, heart rate, blood pressure, sleep, glucose and ketone check-in
 src/lib/nutrients.ts      7/30-day nutrient report, density score and US reference intakes
 src/lib/adaptive-target.ts maintenance-based target suggestion (pure)
 src/lib/product-import.ts  product/menu CSV and JSON import, per-serving conversion (pure)
+src/lib/recipe-import.ts   recipe CSV/JSON parsing, matching, preview plan and limits (pure)
+src/lib/recipe-export.ts   portable recipe JSON, no coach trust (pure)
 src/lib/health-import.ts   health CSV parsing, validation and merge plan (pure)
-src/lib/csv.ts             shared CSV parsing for tracker, product and health imports (pure)
+src/lib/csv.ts             shared CSV parsing for tracker, product, health and recipe imports (pure)
 src/lib/goal-presets.ts   maintain, cut, lean bulk, high protein and custom targets
 src/lib/photos.ts         IndexedDB progress photos, downscale and encode
 src/lib/streaks.ts        current, best and monthly logging streaks
 src/lib/multi-day.ts      next-seven-days window and multi-select helpers
 src/ui/sheets/nutrients.ts full nutrient report sheet
-src/ui/sheets/micro-targets.ts optional daily targets for the twenty extra nutrients
+src/ui/sheets/micro-targets.ts optional daily targets for the 25 extra nutrients
 src/ui/sheets/plan-weeks.ts saved weeks sheet
 src/ui/sheets/programme.ts programme builder sheet
 src/ui/sheets/goals.ts    goal preset picker
@@ -710,6 +718,7 @@ tests/food-form.test.ts     custom-food label form blank versus explicit-zero fi
 tests/plan-weeks.test.ts   saved weeks: save, apply, replace, skip, undo, cap, migration, merge, sheet
 tests/programme.test.ts    programme status, builder store, migration, merge, sheet and Train card
 tests/body-progress.test.ts body-change windows, goal progress, goal line chart and Progress view
+tests/recipe-import.test.ts recipe CSV/JSON import, matching, limits, export round trip, store action and sheet
 tests/plates.test.ts       plate rounding, shortfall and warm-up ramps in three racks
 tests/routines.test.ts     routine save, copy independence, rename, recency, delete and merge
 tests/scan.test.ts         barcode validation, scanner fallback and media mocks
@@ -791,16 +800,18 @@ portion are derived on read, so every future log follows the ingredient values.
 - Estimated 1RM uses Epley (`kg × (1 + reps/30)`), with a single rep returned as the weight
   itself rather than adding a fictional 3%.
 - Sodium, sugars and saturated fat use USDA FoodData Central SR Legacy reference values per
-  100 g for 337 of the 448 starter foods. The twenty extra nutrients use the same source and a
+  100 g for 337 of the 448 starter foods. The 25 extra nutrients use the same source and a
   reviewed name-plus-macro match, with explicit source rows for common foods and composites,
-  for 311 of 448. Rows are matched to the SR Legacy
-  description, so a preparation with no defensible row stays unknown rather than borrowing
-  another food's numbers; each nutrient is divided by the days carrying that nutrient, and the
-  UI states how many entries carried data. The generator blocks known bad matches instead of
-  publishing a confident wrong value.
+  for 314 of 448. Rows are matched to the SR Legacy description, so a preparation with no
+  defensible row stays unknown rather than borrowing another food's numbers; each nutrient is
+  divided by the days carrying that nutrient, and the UI states how many entries carried data.
+  The 2018-04 SR Legacy release has rows for pantothenic acid (274 foods) and choline (266
+  foods) but none for biotin, iodine or chloride, so those three keys come only from labels,
+  custom foods and imports. The generator blocks known bad matches instead of publishing a
+  confident wrong value.
 - Maintenance estimate: average logged intake minus the energy implied by the weight trend,
   shown only after 10 logged days and two weigh-ins spanning at least a week in 28 days.
-- Micronutrient-density score: for each of the twenty extra vitamins and minerals with a value
+- Micronutrient-density score: for each of the 25 extra vitamins and minerals with a value
   and target, take the daily average over the days carrying it, divide by the target, scale to
   a 2,000 kcal day with `min(100, (avg / target) / (avgKcal / 2000) × 100)`, then average the
   capped values. It shows only with at least 3 logged days and at least 3 nutrients with data;
@@ -850,14 +861,19 @@ manual export is the fallback. Clearing site data deletes everything.
   day and added to the shopping list, and a saved week can be applied to another week. Nothing
   repeats automatically and there are no reminders.
 - **Micros are partial.** Sodium, total sugars and saturated fat cover 337 of the 448
-  starter foods. The twenty extra vitamins and minerals (calcium, iron, potassium, magnesium,
+  starter foods. The 25 extra vitamins and minerals (calcium, iron, potassium, magnesium,
   zinc, phosphorus, copper, manganese, selenium, vitamins A, C, D, E, K, thiamin, riboflavin,
-  niacin, vitamin B6, B12 and folate) cover 311; 137 starter foods have no extra values.
-  Biotin, pantothenic acid, choline, iodine and chloride are not tracked. Composite dishes,
-  regional items and branded products without a defensible USDA match stay unknown. Coverage
-  is shown with the average, and the density score uses only those twenty nutrients with
-  data. The full label panel is not included; custom foods and product import can add the
-  values provided.
+  niacin, vitamin B6, B12 and folate, pantothenic acid, biotin, choline, iodine and chloride)
+  cover 314; 134 starter foods have no extra values. Pantothenic acid and choline come from
+  SR Legacy (274 and 266 foods); SR Legacy has no biotin, iodine or chloride rows, so those
+  three keys come only from labels, custom foods and imports. Composite dishes, regional items
+  and branded products without a defensible USDA match stay unknown. Coverage is shown with
+  the average, and the density score uses only those 25 nutrients with data. Custom foods,
+  product import and recipe import cover the rest of a label.
+- **Recipes come from hand entry or a local file.** Import and export use a CSV or JSON file;
+  Fuel never fetches a recipe from a web page. Ingredients must match a starter or custom
+  food, recipes never contain other recipes, and imported recipes are not coach-checked until
+  you confirm them.
 - **Progress photos are device-local.** They live in IndexedDB, are not in JSON or automatic
   folder backups, and are deleted by clearing site data. This is deliberate: a photo is
   personal data and is never uploaded.
@@ -914,18 +930,20 @@ somewhere else; the manual export is the fallback and works in every browser.
 per-100 g values. An unknown barcode opens a label form that can fill values from Open Food
 Facts for packaged products; custom foods, local product import and quick calories cover
 labels, branded products and eating out. Micronutrient values are partial: 337 foods have
-sodium, sugars and saturated fat, and 311 have the twenty extra vitamins and minerals. A
-blank value is unknown, not zero.
+sodium, sugars and saturated fat, and 314 have the 25 extra vitamins and minerals. A blank
+value is unknown, not zero.
 
 **Can I set my own micronutrient targets?** Yes. **Settings → Micronutrient targets** sets an
-optional daily goal for each of the twenty extra vitamins and minerals. Leave a field blank to
+optional daily goal for each of the 25 extra vitamins and minerals. Leave a field blank to
 use the reference for your age and sex. The nutrient report labels a custom target, and uses
 it for the percentage, tone and top-source ranking. These are goals, not medical advice.
 
 **Can I import my own products or health data?** Yes. **Settings → Data → Import products**
 reads a local CSV or JSON file and adds custom foods, with optional barcode links.
 **Import health CSV** reads weight and vitals from a local CSV into weigh-ins and empty vital
-fields; existing values are kept. Both show a preview first and never upload the file.
+fields; existing values are kept. **Import recipes** reads a local CSV or JSON file of
+recipes, matching ingredients to starter or custom foods, and **Export recipes** writes a
+portable recipe file. All of them show a preview first and never upload the file.
 
 **Are progress photos in my backup?** No. They stay in this browser's IndexedDB and are not
 in JSON exports or automatic folder backups. Clearing site data deletes them. To keep a photo,
@@ -973,19 +991,20 @@ for the measured numbers.
   saved a local food and link in Chromium, and the link was still in local state after a
   reload. The optional online prefill and no-match fallback were checked in the same browser.
 - Real-device checks: the folder picker, two tabs, iPhone share sheet, Firefox download,
-  progress photos, camera scan and photo decode, reload persistence and print are
-  **UNVERIFIED**. The steps and pass/fail criteria are in the
+  progress photos, camera scan and photo decode, reload persistence, print and recipe file
+  import/export are **UNVERIFIED**. The steps and pass/fail criteria are in the
   [development guide](docs/guides/development.md#real-device-checks).
 - `.github/workflows/ci.yml` runs `npm ci`, the production build and the full test suite on
   every push and pull request.
 - `npm run build` — TypeScript strict type-check plus production build.
-- Release 2.4.0 local checks: the four spec cards and the roadmap wave pass 646 tests /
-  14,583 assertions across 53 files, the strict type check, the production build and the
-  benchmark. The tag is pushed to GitHub; the public sites still serve 2.3.0 until the next
-  deploy, and real-device checks remain **UNVERIFIED**.
-- `npm test` — 646 tests / 14,583 assertions across 53 files, covering date-key arithmetic,
-  saved weeks, programme status and the programme builder, 30-day body-change windows, goal
-  progress and the goal-line chart,
+- Release 2.5.0 local checks: the three spec cards pass 663 tests / 15,968 assertions across
+  54 files, the strict type check, the production build and the benchmark. The tag is pushed
+  to GitHub; the public sites still serve 2.3.0 until the next deploy, and real-device checks
+  remain **UNVERIFIED**.
+- `npm test` — 663 tests / 15,968 assertions across 54 files, covering date-key arithmetic,
+  25 micronutrient keys and 314-food coverage, recipe CSV/JSON import, matching, export round
+  trip and the import sheet, saved weeks, programme status and the programme builder, 30-day
+  body-change windows, goal progress and the goal-line chart,
   goal presets, 7/30-day nutrient reports and 30/90-day nutrient trends, reference intakes and
   custom micronutrient targets,
   photo downscale/type guards,

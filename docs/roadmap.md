@@ -1,7 +1,10 @@
 # Roadmap: 15 December 2026 – 15 March 2027
 
-> **Status: complete.** All six cards and the release gate below are done. The following
-> release, built from [spec.md](spec.md), is tagged v2.4.0 (19 December 2026).
+> **Status: complete, and the follow-on work is shipped.** All six cards and the release gate
+> below are done (tagged v2.4.0, 19 December 2026). The v2.5.0 release, built from
+> [spec-v2.5.0.md](spec-v2.5.0.md), closes the remaining in-boundary items: 25 micronutrient
+> keys, 314-food coverage and recipe import/export. What stays open is listed there as
+> deliberate differences.
 
 This was the working task list for the three-month wave. It turns the
 [remaining work in the parity review](parity.md#remaining-work-in-order) and the

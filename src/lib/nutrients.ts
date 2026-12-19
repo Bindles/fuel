@@ -235,6 +235,13 @@ export function referenceIntakes(
     vitaminB6: { value: older ? (female ? 1.5 : 1.7) : 1.3, unit: 'mg', direction: 'goal' },
     vitaminB12: { value: 2.4, unit: 'µg', direction: 'goal' },
     folate: { value: 400, unit: 'µg', direction: 'goal' },
+    pantothenicAcid: { value: 5, unit: 'mg', direction: 'goal' },
+    biotin: { value: 30, unit: 'µg', direction: 'goal' },
+    choline: { value: female ? 425 : 550, unit: 'mg', direction: 'goal' },
+    iodine: { value: 150, unit: 'µg', direction: 'goal' },
+    // Adult AI; about the chloride in 5.8 g of salt. It is an essential
+    // nutrient, not an upper limit, so it follows the goal tone.
+    chloride: { value: 2300, unit: 'mg', direction: 'goal' },
   };
 
   for (const key of EXTRA_MICRO_KEYS) {

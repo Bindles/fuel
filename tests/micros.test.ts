@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { FOODS } from '../src/data/foods';
 import { EXTRA_MICROS } from '../src/data/micronutrients';
 import type { Food } from '../src/data/foods';
-import { scaleFood } from '../src/lib/nutrition';
+import { EXTRA_MICRO_KEYS, scaleFood } from '../src/lib/nutrition';
 import { recipeFood } from '../src/lib/recipes';
 import {
   addCustomFood,
@@ -43,8 +43,8 @@ describe('extra micronutrient data', () => {
     expect(EXTRA_MICROS['oats-dry']?.iron).toBe(4.72);
     expect(EXTRA_MICROS['tuna-canned-in-water']?.vitaminB12).toBe(2.99);
     expect(EXTRA_MICROS['white-rice-dry']?.folate).toBe(387);
-    expect(Object.keys(EXTRA_MICROS)).toHaveLength(311);
-    expect(FOODS.filter((food) => food.micros).length).toBe(311);
+    expect(Object.keys(EXTRA_MICROS)).toHaveLength(314);
+    expect(FOODS.filter((food) => food.micros).length).toBe(314);
     const without = FOODS.find((food) => !EXTRA_MICROS[food.id])!;
     expect(without).toBeDefined();
     expect(without.micros).toBeUndefined();
@@ -105,6 +105,9 @@ describe('extra micronutrient data', () => {
     expect(EXTRA_MICROS['doughnut']).toMatchObject({ folate: 155, calcium: 101 });
     expect(EXTRA_MICROS['sushi-rice-cooked']).toMatchObject({ iron: 1.46, folate: 99 });
     expect(EXTRA_MICROS['instant-noodles']).toMatchObject({ iron: 4.11, folate: 165 });
+    expect(EXTRA_MICROS['sweetcorn-canned']).toMatchObject({ pantothenicAcid: 0.68, choline: 22.4 });
+    expect(EXTRA_MICROS['white-bread-roll']).toMatchObject({ pantothenicAcid: 0.45, choline: 14.8 });
+    expect(EXTRA_MICROS['baguette']).toMatchObject({ pantothenicAcid: 0.46, choline: 8 });
 
     // The source row has no value for these nutrients. They stay unknown.
     expect(EXTRA_MICROS['mac-and-cheese']?.folate).toBeUndefined();
@@ -116,6 +119,22 @@ describe('extra micronutrient data', () => {
     expect(EXTRA_MICROS['black-coffee']?.vitaminC).toBeUndefined();
     expect(EXTRA_MICROS['mackerel-baked']?.vitaminD).toBeUndefined();
     expect(EXTRA_MICROS['sushi-rice-cooked']?.vitaminD).toBeUndefined();
+  });
+
+  test('carries the last five label nutrients and leaves SR-empty ones absent', () => {
+    expect(EXTRA_MICRO_KEYS).toHaveLength(25);
+    expect(EXTRA_MICROS['banana']).toMatchObject({ pantothenicAcid: 0.33, choline: 9.8 });
+    expect(EXTRA_MICROS['chicken-breast-raw']).toMatchObject({
+      pantothenicAcid: 1.5,
+      choline: 82.1,
+    });
+    const values = Object.values(EXTRA_MICROS);
+    expect(values.filter((extra) => extra.pantothenicAcid !== undefined)).toHaveLength(274);
+    expect(values.filter((extra) => extra.choline !== undefined)).toHaveLength(266);
+    // SR Legacy has no biotin, iodine or chloride rows; labels supply them.
+    expect(values.some((extra) => extra.biotin !== undefined)).toBe(false);
+    expect(values.some((extra) => extra.iodine !== undefined)).toBe(false);
+    expect(values.some((extra) => extra.chloride !== undefined)).toBe(false);
   });
 
   test('carries the ten added label nutrients with reviewed values', () => {

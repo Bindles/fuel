@@ -25,6 +25,11 @@ const MICRO_COLUMN: Record<ExtraMicroKey, string> = {
   vitaminB6: 'vitamin_b6_mg',
   vitaminB12: 'vitamin_b12_ug',
   folate: 'folate_ug',
+  pantothenicAcid: 'pantothenic_acid_mg',
+  biotin: 'biotin_ug',
+  choline: 'choline_mg',
+  iodine: 'iodine_ug',
+  chloride: 'chloride_mg',
 };
 
 function csvCell(value: string | number | undefined): string {

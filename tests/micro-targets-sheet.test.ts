@@ -47,7 +47,7 @@ describe('micronutrient target sheet', () => {
     renderSettings(host);
 
     const card = host.querySelector('[aria-label="Micronutrient targets"]');
-    expect(card?.textContent).toContain('1 of 20 custom');
+    expect(card?.textContent).toContain('1 of 25 custom');
     const button = host.querySelector<HTMLButtonElement>('#micro-targets');
     expect(button?.textContent).toContain('Edit micronutrient targets');
 
